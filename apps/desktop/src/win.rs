@@ -50,7 +50,7 @@ pub fn taskbar(ui: &Main, pct: Option<f64>, error: bool) {
         TB.with(|tb| unsafe {
             if tb.borrow().is_none() {
                 let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-                if let Ok(t) = CoCreateInstance::<_, ITaskbarList3>(&TaskbarList, None, CLSCTX_INPROC_SERVER) {
+                if let Ok(t) = CoCreateInstance::<_, ITaskbarList3>(&TaskbarList, None::<&windows::core::IUnknown>, CLSCTX_INPROC_SERVER) {
                     let _ = t.HrInit();
                     *tb.borrow_mut() = Some(t);
                 }

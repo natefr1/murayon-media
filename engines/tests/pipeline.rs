@@ -54,8 +54,9 @@ fn every_conversion_pair() {
     let mut skip2: Vec<String> = vec![];
     let mut attempt = |label: String, c: Conv, p: &mm_core::Probe, src: &Path| {
         let f = fmt::get(&c.fmt).unwrap();
-        let out = d.join(format!("out_{}.{}", label.replace(['/', ' ', '>'], "_"), f.ext));
-        let tmp = d.join(format!(".~{label}.part"));
+        let safe = label.replace(['/', ' ', '>'], "_");
+        let out = d.join(format!("out_{safe}.{}", f.ext));
+        let tmp = d.join(format!(".~{safe}.part"));
         let pl = match plan::plan(&c, p, src.to_str().unwrap(), tmp.to_str().unwrap(), &Ctx { log: "p".into(), font: bins::font(), ..Default::default() }) {
             Ok(pl) => pl,
             Err(e) => {
