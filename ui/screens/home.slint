@@ -1,0 +1,193 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Num, Btn, IconBtn, Pill, Card, Field, Select, Seg, Toggle, Chip, Mark, Banner } from "../components/controls.slint";
+import { App, FileItem, JobItem, PresetItem } from "../components/types.slint";
+import { Head, Drop, JobRow, Panel, Col } from "../components/parts.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export global Home {
+    in property <[FileItem]> files;
+    in property <[string]> fmts;
+    in-out property <int> fmt;
+    in-out property <string> url;
+    in property <[JobItem]> recent;
+    in property <[JobItem]> active;
+    in property <[PresetItem]> favs;
+    in property <string> dir;
+    in property <string> greeting;
+    in property <string> summary;
+    callback convert();
+    callback go-url();
+    callback paste-url();
+    callback use-preset(string);
+    callback clear();
+}
+
+export component HomeScreen inherits VerticalLayout {
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 14px;
+        padding-bottom: 2px;
+        Mark { size: 40px; y: (parent.height - self.height) / 2; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: "MURAYON Media"; color: Theme.t0; font-size: 20px; font-weight: 650; letter-spacing: 0.3px; font-family: Theme.font; }
+            Text { text: Home.summary; color: Theme.t2; font-size: Theme.fs1; font-family: Theme.font; }
+        }
+        Btn { y: (parent.height - self.height) / 2; text: "Output folder"; icon: Ic.folder; kind: "ghost"; clicked => { App.open-path(Home.dir); } }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 12px;
+            horizontal-stretch: 3;
+            // Quick convert
+            Panel {
+                vertical-stretch: 1;
+                min-height: 260px;
+                if Home.files.length == 0: Drop {
+                    x: 12px;
+                    y: 12px;
+                    width: parent.width - 24px;
+                    height: parent.height - 24px;
+                    big: true;
+                    tool: "home";
+                    title: "Drop any media to convert";
+                    sub: "Video, audio and images. Pick a format and press Convert: done in three clicks.";
+                }
+                if Home.files.length > 0: VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Cap { text: Home.files.length == 1 ? "1 FILE READY" : Home.files.length + " FILES READY"; vertical-alignment: center; horizontal-stretch: 1; }
+                        Btn { text: "Add"; icon: Ic.plus; small: true; kind: "ghost"; clicked => { App.pick("home"); } }
+                        Btn { text: "Clear"; icon: Ic.trash; small: true; kind: "ghost"; clicked => { Home.clear(); } }
+                    }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            spacing: 2px;
+                            for f[i] in Home.files: Rectangle {
+                                height: 46px;
+                                border-radius: 8px;
+                                background: hta.has-hover ? Theme.hover : transparent;
+                                hta := TouchArea { double-clicked => { App.open-path(f.path); } }
+                                HorizontalLayout {
+                                    padding: 5px;
+                                    spacing: 10px;
+                                    Rectangle {
+                                        width: 56px;
+                                        border-radius: 6px;
+                                        background: Theme.canvas;
+                                        clip: true;
+                                        if f.has-thumb: Image { width: parent.width; height: parent.height; source: f.thumb; image-fit: cover; }
+                                        if !f.has-thumb: Icon { d: f.kind == "audio" ? Ic.audio : f.kind == "image" ? Ic.image : Ic.video; size: 16px; c: Theme.t2; }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        horizontal-stretch: 1;
+                                        Text { text: f.name; color: Theme.t0; font-size: Theme.fs1; overflow: elide; }
+                                        Text { text: f.err != "" ? f.err : f.info; color: f.err != "" ? Theme.err : Theme.t2; font-size: 11.5px; overflow: elide; }
+                                    }
+                                    Num { text: f.size; }
+                                    IconBtn { y: (parent.height - self.height) / 2; icon: Ic.x; tip: "Remove"; size: 26px; clicked => { App.remove-file("home", i); } }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text { text: "Convert to"; color: Theme.t1; font-size: Theme.fs1; vertical-alignment: center; }
+                        Select { model: Home.fmts; index <=> Home.fmt; width: 200px; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Btn { kind: "primary"; icon: Ic.play; text: "Convert"; clicked => { Home.convert(); } }
+                    }
+                }
+            }
+            // Paste URL
+            Panel {
+                height: 96px;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Cap { text: "DOWNLOAD FROM A LINK"; vertical-alignment: center; horizontal-stretch: 1; }
+                        if App.clip-url != "": Chip { text: "Use copied link"; icon: Ic.paste; on: true; clicked => { App.use-clip(); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Field { text <=> Home.url; placeholder: "Paste a YouTube, Vimeo, SoundCloud or other media link"; accepted => { Home.go-url(); } }
+                        IconBtn { y: (parent.height - self.height) / 2; icon: Ic.paste; tip: "Paste"; clicked => { Home.paste-url(); } }
+                        Btn { text: "Analyze"; icon: Ic.download; enabled: Home.url != ""; clicked => { Home.go-url(); } }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 12px;
+            horizontal-stretch: 2;
+            min-width: 300px;
+            Panel {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        Cap { text: "ACTIVE"; vertical-alignment: center; horizontal-stretch: 1; }
+                        Btn { text: "Queue"; small: true; kind: "ghost"; icon: Ic.right; clicked => { App.nav-to("queue"); } }
+                    }
+                    if Home.active.length == 0: Dim { text: "Nothing running. Downloads and conversions show up here."; font-size: 12px; }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout { spacing: 2px; for j in Home.active: JobRow { j: j; compact: true; } }
+                    }
+                }
+            }
+            Panel {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        Cap { text: "RECENT"; vertical-alignment: center; horizontal-stretch: 1; }
+                        Btn { text: "History"; small: true; kind: "ghost"; icon: Ic.right; clicked => { App.nav-to("history"); } }
+                    }
+                    if Home.recent.length == 0: Dim { text: "Finished files appear here. Double-click to open, or drag one into another app."; font-size: 12px; }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout { spacing: 2px; for j in Home.recent: JobRow { j: j; compact: true; } }
+                    }
+                }
+            }
+            Panel {
+                height: fav.preferred-height;
+                fav := VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        Cap { text: "FAVORITE PRESETS"; vertical-alignment: center; horizontal-stretch: 1; }
+                        Btn { text: "Presets"; small: true; kind: "ghost"; icon: Ic.right; clicked => { App.nav-to("presets"); } }
+                    }
+                    if Home.favs.length == 0: Dim { text: "Star presets to pin them here. Clicking one applies it to the files above."; font-size: 12px; }
+                    for p in Home.favs: Rectangle {
+                        height: 30px;
+                        border-radius: 7px;
+                        background: fa.has-hover ? Theme.hover : transparent;
+                        fa := TouchArea { mouse-cursor: pointer; clicked => { Home.use-preset(p.id); } }
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            spacing: 8px;
+                            Icon { y: (parent.height - self.height) / 2; d: Ic.star; size: 14px; c: Theme.acc; }
+                            T { text: p.name; horizontal-stretch: 1; overflow: elide; }
+                            Dim { text: p.group; font-size: 11px; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

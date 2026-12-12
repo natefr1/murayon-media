@@ -1,0 +1,115 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Btn, Pill, Card, Field, Select, Seg, Toggle, Row, Banner, Dot } from "../components/controls.slint";
+import { App, FileItem } from "../components/types.slint";
+import { Head, Files, Dest, Panel, Col } from "../components/parts.slint";
+
+export global Docs {
+    in property <[FileItem]> files;
+    in property <int> cur;
+    in-out property <int> tool;
+    in-out property <string> dpi: "150";
+    in-out property <int> img-fmt;
+    in-out property <string> pages;
+    in-out property <int> page;
+    in-out property <string> every: "1";
+    in property <bool> pdfium;
+    in property <bool> office;
+    in property <string> dir;
+    in-out property <bool> beside;
+    callback run();
+}
+
+export component DocsScreen inherits VerticalLayout {
+    property <[string]> tools: ["PDF → images", "Images → PDF", "Text / Markdown → PDF", "Word / HTML → PDF", "Extract text", "Merge PDFs", "Split PDF", "Extract pages", "Compress PDF"];
+    property <[string]> notes: [
+        "Renders each page with PDFium at the chosen resolution.",
+        "Each image becomes a page. JPEGs are embedded without re-compression.",
+        "Lays out plain text or Markdown headings, lists and code with built-in PDF fonts. Best for Latin-script text.",
+        "Uses LibreOffice if it's installed. Layout can differ slightly from Microsoft Word.",
+        "Saves the PDF's text layer to a .txt file. Scanned pages without a text layer need OCR, which isn't part of MK1.",
+        "Joins PDFs in list order.",
+        "Splits into files of N pages each.",
+        "Keeps only the pages you list, like 1-3, 5, 9-.",
+        "Removes unused objects and compresses streams. Images aren't re-compressed, so savings vary.",
+    ];
+    spacing: 12px;
+    Head {
+        title: "Documents";
+        sub: "Local document conversion. Nothing is uploaded.";
+        HorizontalLayout {
+            spacing: 12px;
+            y: (parent.height - self.height) / 2;
+            HorizontalLayout { spacing: 6px; Dot { y: (parent.height - self.height) / 2; kind: Docs.pdfium ? "ok" : "err"; } Dim { text: "PDFium"; font-size: 12px; } }
+            HorizontalLayout { spacing: 6px; Dot { y: (parent.height - self.height) / 2; kind: Docs.office ? "ok" : "off"; } Dim { text: Docs.office ? "LibreOffice" : "LibreOffice (optional, not installed)"; font-size: 12px; } }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Panel {
+            width: 210px;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 2px;
+                Cap { text: "OPERATION"; height: 26px; vertical-alignment: center; x: 6px; }
+                for t[i] in root.tools: Rectangle {
+                    height: 32px;
+                    border-radius: 7px;
+                    background: i == Docs.tool ? Theme.acc-soft : ta.has-hover ? Theme.hover : transparent;
+                    ta := TouchArea { mouse-cursor: pointer; clicked => { Docs.tool = i; } }
+                    Text { x: 10px; text: t; color: i == Docs.tool ? Theme.acc : Theme.t0; font-size: Theme.fs1; vertical-alignment: center; height: parent.height; font-family: Theme.font; }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+        Files {
+            horizontal-stretch: 1;
+            files: Docs.files;
+            current: Docs.cur;
+            tool: "doc";
+            folder: false;
+            hint: Docs.tool == 1 ? "Drop images" : Docs.tool == 2 ? "Drop .txt or .md files" : Docs.tool == 3 ? "Drop .docx, .doc, .odt, .rtf or .html files" : "Drop PDF files";
+            sub: Docs.tool == 1 || Docs.tool == 5 ? "Order in the list is the page order" : "";
+        }
+        VerticalLayout {
+            width: 34%;
+            spacing: 10px;
+            Card {
+                title: root.tools[Docs.tool].to-uppercase();
+                Dim { text: root.notes[Docs.tool]; }
+                if Docs.tool == 0: Row { label: "Resolution"; Field { text <=> Docs.dpi; numeric: true; suffix: "DPI"; } }
+                if Docs.tool == 0: Row { label: "Format"; Seg { model: ["PNG", "JPG"]; index <=> Docs.img-fmt; } }
+                if Docs.tool == 0 || Docs.tool == 7: Row { label: "Pages"; hint: Docs.tool == 0 ? "Empty for all" : ""; Field { text <=> Docs.pages; placeholder: "1-3, 5"; } }
+                if Docs.tool == 1: Row { label: "Page size"; Seg { model: ["Fit image", "A4", "Letter"]; index <=> Docs.page; } }
+                if Docs.tool == 6: Row { label: "Pages per file"; Field { text <=> Docs.every; numeric: true; } }
+                if Docs.tool == 3 && !Docs.office: Banner { kind: "warn"; text: "Install LibreOffice (free, libreoffice.org) to enable Word and HTML conversion, then restart MURAYON Media."; }
+                if (Docs.tool == 0) && !Docs.pdfium: Banner { kind: "err"; text: "The PDFium engine is missing. Reinstall MURAYON Media to restore it."; }
+            }
+            Rectangle { vertical-stretch: 1; }
+            Rectangle {
+                height: 92px;
+                background: Theme.card;
+                border-radius: Theme.r-card;
+                border-width: 1px;
+                border-color: Theme.hair;
+                VerticalLayout {
+                    padding: 10px;
+                    padding-left: 14px;
+                    spacing: 8px;
+                    Dest { dir: Docs.dir; key: "doc"; beside: Docs.beside; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Toggle { text: "Beside original"; on <=> Docs.beside; horizontal-stretch: 1; }
+                        Btn {
+                            kind: "primary";
+                            icon: Ic.play;
+                            text: "Run";
+                            enabled: Docs.files.length > 0 && !(Docs.tool == 3 && !Docs.office) && !(Docs.tool == 5 && Docs.files.length < 2);
+                            clicked => { Docs.run(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

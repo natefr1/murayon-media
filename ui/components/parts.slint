@@ -1,0 +1,299 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Num, Btn, IconBtn, Pill, Card, Divider, Field, Toggle, Meter, Mark, Banner } from "controls.slint";
+import { App, FileItem, Est, JobItem } from "types.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component Head inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> sub;
+    spacing: 12px;
+    padding-bottom: 4px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        horizontal-stretch: 1;
+        Text { text: root.title; color: Theme.t0; font-size: Theme.fs3; font-weight: 600; font-family: Theme.font; }
+        if root.sub != "": Text { text: root.sub; color: Theme.t2; font-size: Theme.fs1; font-family: Theme.font; wrap: word-wrap; }
+    }
+    @children
+}
+
+export component Drop {
+    in property <string> title: "Drop files here";
+    in property <string> sub: "or browse";
+    in property <string> tool;
+    in property <bool> big;
+    in property <bool> folder: true;
+    min-height: big ? 220px : 140px;
+    accessible-role: button;
+    accessible-label: title;
+    Rectangle {
+    border-radius: 12px;
+    background: App.dropping ? Theme.acc-soft : ta.has-hover ? Theme.hover : transparent;
+    border-width: 1.5px;
+    border-color: App.dropping ? Theme.acc : Theme.strong;
+    animate background, border-color { duration: Theme.quick; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { App.pick(root.tool); } }
+    VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        padding: 18px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: root.big ? 56px : 44px;
+                height: self.width;
+                border-radius: self.width / 2;
+                background: App.dropping ? Theme.acc : Theme.raise;
+                border-width: 1px;
+                border-color: Theme.hair;
+                Icon { d: Ic.download; size: parent.width * 0.45; c: App.dropping ? Theme.acc-text : Theme.t1; }
+            }
+        }
+        Text { text: App.dropping ? "Release to add" : root.title; color: Theme.t0; font-size: root.big ? 16px : Theme.fs2; font-weight: 600; horizontal-alignment: center; font-family: Theme.font; }
+        Text { text: root.sub; color: Theme.t2; font-size: Theme.fs1; horizontal-alignment: center; font-family: Theme.font; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            Btn { text: "Browse files"; icon: Ic.plus; small: true; clicked => { App.pick(root.tool); } }
+            if root.folder: Btn { text: "Add folder"; icon: Ic.folder; small: true; kind: "ghost"; clicked => { App.pick-folder(root.tool); } }
+        }
+    }
+    }
+}
+
+export component FileRow inherits Rectangle {
+    in property <FileItem> f;
+    in property <bool> current;
+    in property <string> tool;
+    in property <int> idx;
+    height: 54px;
+    border-radius: 8px;
+    background: current ? Theme.acc-soft : ta.has-hover ? Theme.hover : transparent;
+    ta := TouchArea {
+        clicked => { App.select-file(root.tool, root.idx); }
+        double-clicked => { App.open-path(root.f.path); }
+    }
+    HorizontalLayout {
+        padding: 6px;
+        padding-right: 4px;
+        spacing: 10px;
+        Rectangle {
+            width: 66px;
+            border-radius: 6px;
+            background: Theme.canvas;
+            clip: true;
+            if root.f.has-thumb: Image { width: parent.width; height: parent.height; source: root.f.thumb; image-fit: cover; }
+            if !root.f.has-thumb: Icon { d: root.f.kind == "audio" ? Ic.audio : root.f.kind == "image" ? Ic.image : root.f.kind == "doc" ? Ic.doc : Ic.video; size: 18px; c: Theme.t2; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: root.f.name; color: Theme.t0; font-size: Theme.fs1; overflow: elide; font-family: Theme.font; }
+            Text { text: root.f.err != "" ? root.f.err : root.f.info; color: root.f.err != "" ? Theme.err : Theme.t2; font-size: 11.5px; overflow: elide; font-family: Theme.font; }
+        }
+        Num { text: root.f.size; }
+        IconBtn { y: (parent.height - self.height) / 2; icon: Ic.x; tip: "Remove"; size: 26px; clicked => { App.remove-file(root.tool, root.idx); } }
+    }
+}
+
+export component Files inherits Rectangle {
+    in property <[FileItem]> files;
+    in property <string> tool;
+    in property <int> current;
+    in property <string> hint: "Drop files or browse";
+    in property <string> sub: "Any supported format";
+    in property <bool> folder: true;
+    background: Theme.card;
+    border-radius: Theme.r-card;
+    border-width: 1px;
+    border-color: App.dropping ? Theme.acc : Theme.hair;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 6px;
+            padding-left: 4px;
+            Cap { text: root.files.length == 0 ? "FILES" : root.files.length == 1 ? "1 FILE" : root.files.length + " FILES"; vertical-alignment: center; horizontal-stretch: 1; }
+            if root.files.length > 0: Btn { icon: Ic.plus; text: "Add"; small: true; kind: "ghost"; clicked => { App.pick(root.tool); } }
+            if root.files.length > 0 && root.folder: Btn { icon: Ic.folder; text: "Folder"; small: true; kind: "ghost"; clicked => { App.pick-folder(root.tool); } }
+            if root.files.length > 0: Btn { icon: Ic.trash; text: "Clear"; small: true; kind: "ghost"; clicked => { App.clear-files(root.tool); } }
+        }
+        if root.files.length == 0: Drop { tool: root.tool; title: root.hint; sub: root.sub; folder: root.folder; vertical-stretch: 1; }
+        if root.files.length > 0: ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: 2px;
+                for f[i] in root.files: FileRow { f: f; idx: i; tool: root.tool; current: i == root.current; }
+            }
+        }
+    }
+}
+
+export component Dest inherits HorizontalLayout {
+    in property <string> dir;
+    in property <string> key;
+    in property <bool> beside;
+    callback beside-changed(bool);
+    spacing: 8px;
+    Icon { y: (parent.height - self.height) / 2; d: Ic.folder; size: 16px; c: Theme.t2; }
+    Text {
+        text: root.beside ? "Beside the original file" : root.dir;
+        color: Theme.t1;
+        font-size: 12px;
+        overflow: elide;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+        font-family: Theme.font;
+        min-width: 80px;
+    }
+    Btn { text: "Change"; small: true; enabled: !root.beside; clicked => { App.choose-dir(root.key); } }
+    IconBtn { y: (parent.height - self.height) / 2; icon: Ic.open; tip: "Open folder"; clicked => { App.open-path(root.dir); } }
+}
+
+export component EstCard inherits Rectangle {
+    in property <Est> e;
+    in property <bool> show-args;
+    background: Theme.card;
+    border-radius: Theme.r-card;
+    border-width: 1px;
+    border-color: Theme.hair;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            Cap { text: "ESTIMATE"; vertical-alignment: center; horizontal-stretch: 1; }
+            if root.e.remux: Pill { text: "LOSSLESS REMUX"; kind: "ok"; }
+            if !root.e.firm && root.e.size != "": Pill { text: "APPROXIMATE"; kind: "off"; }
+            if root.e.grade != "": Pill { text: root.e.grade; kind: root.e.grade-kind; }
+        }
+        if root.e.err != "": Banner { text: root.e.err; kind: "err"; }
+        if root.e.err == "": HorizontalLayout {
+            spacing: 18px;
+            VerticalLayout { spacing: 2px; Cap { text: "SIZE"; } T { text: root.e.size == "" ? "—" : root.e.size; font-size: 15px; font-weight: 600; } }
+            VerticalLayout { spacing: 2px; Cap { text: "TIME"; } T { text: root.e.time == "" ? "—" : root.e.time; font-size: 15px; font-weight: 600; } }
+            VerticalLayout { spacing: 2px; Cap { text: "OUTPUT"; } T { text: root.e.dims == "" ? "—" : root.e.dims; font-size: 15px; font-weight: 600; overflow: elide; } }
+            VerticalLayout { spacing: 2px; Cap { text: "RATIO"; } T { text: root.e.ratio == "" ? "—" : root.e.ratio; font-size: 15px; font-weight: 600; } }
+        }
+        if root.e.audio != "" && root.e.err == "": Dim { text: "Audio: " + root.e.audio + (root.e.src-size != "" ? "   ·   Source: " + root.e.src-size : ""); font-size: 11.5px; }
+        if root.e.notes != "": Dim { text: root.e.notes; font-size: 11.5px; }
+        if root.show-args && root.e.args != "": VerticalLayout {
+            spacing: 6px;
+            Cap { text: "GENERATED FFMPEG ARGUMENTS"; }
+            Rectangle {
+                background: Theme.canvas;
+                border-radius: 6px;
+                height: min(at.preferred-height + 16px, 160px);
+                clip: true;
+                at := Text {
+                    x: 8px;
+                    y: 8px;
+                    width: parent.width - 16px;
+                    text: root.e.args;
+                    color: Theme.t1;
+                    font-size: 11px;
+                    font-family: Theme.mono;
+                    wrap: char-wrap;
+                }
+                TouchArea { mouse-cursor: MouseCursor.copy; clicked => { App.copy-path(root.e.args); } }
+            }
+        }
+    }
+}
+
+export component JobRow inherits Rectangle {
+    in property <JobItem> j;
+    in property <bool> compact;
+    callback act(string, int);
+    property <bool> live: j.state == "running" || j.state == "paused" || j.state == "waiting";
+    property <string> k: j.state == "done" ? "ok" : j.state == "failed" ? "err" : j.state == "running" ? "acc" : j.state == "paused" ? "warn" : "off";
+    min-height: l.preferred-height;
+    border-radius: 8px;
+    background: ta.has-hover ? Theme.hover : transparent;
+    ta := TouchArea {
+        double-clicked => { if root.j.state == "done" { App.open-path(root.j.out); } }
+        moved => { if self.pressed && root.j.state == "done" && (abs(self.mouse-x - self.pressed-x) > 12px || abs(self.mouse-y - self.pressed-y) > 12px) { App.drag-out(root.j.out); } }
+    }
+    l := VerticalLayout {
+        padding: 8px;
+        padding-left: 10px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: 7px;
+                background: Theme.raise;
+                border-width: 1px;
+                border-color: Theme.hair;
+                Icon {
+                    size: 15px;
+                    c: Theme.t1;
+                    d: root.j.tool == "download" ? Ic.download : root.j.tool == "audio" ? Ic.audio : root.j.tool == "image" ? Ic.image : root.j.tool == "doc" ? Ic.doc : root.j.tool == "compress" ? Ic.compress : root.j.tool == "edit" ? Ic.scissors : root.j.tool == "metadata" ? Ic.meta : Ic.video;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: root.j.title; color: Theme.t0; font-size: Theme.fs1; overflow: elide; font-family: Theme.font; horizontal-stretch: 1; }
+                    if root.j.hw: Pill { text: "GPU"; kind: "acc"; }
+                    Pill { text: root.j.state == "running" && root.j.stage != "" ? root.j.stage.to-uppercase() : root.j.state.to-uppercase(); kind: root.k; }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text { text: root.j.err != "" ? root.j.err : root.j.info; color: root.j.err != "" ? Theme.err : Theme.t2; font-size: 11.5px; overflow: elide; font-family: Theme.font; horizontal-stretch: 1; }
+                    if root.j.state == "running": Num { text: root.j.speed; }
+                    if root.j.state == "running": Num { text: root.j.eta; }
+                    if root.j.state == "done" || root.j.state == "failed": Num { text: root.j.sizes != "" ? root.j.sizes : root.j.when; }
+                }
+            }
+            if !root.compact: HorizontalLayout {
+                spacing: 2px;
+                alignment: end;
+                if root.j.state == "running": IconBtn { y: (parent.height - self.height) / 2; icon: Ic.pause; tip: "Pause"; clicked => { root.act("pause", root.j.id); } }
+                if root.j.state == "paused": IconBtn { y: (parent.height - self.height) / 2; icon: Ic.play; tip: "Resume"; clicked => { root.act("resume", root.j.id); } }
+                if root.j.state == "waiting": IconBtn { y: (parent.height - self.height) / 2; icon: Ic.up; tip: "Move up"; clicked => { root.act("up", root.j.id); } }
+                if root.j.state == "waiting": IconBtn { y: (parent.height - self.height) / 2; icon: Ic.down; tip: "Move down"; clicked => { root.act("down", root.j.id); } }
+                if root.j.state == "waiting": IconBtn { y: (parent.height - self.height) / 2; icon: Ic.bolt; tip: "Run next"; active: root.j.prio > 0; clicked => { root.act("top", root.j.id); } }
+                if root.j.state == "failed" || root.j.state == "canceled": IconBtn { y: (parent.height - self.height) / 2; icon: Ic.retry; tip: "Retry"; clicked => { root.act("retry", root.j.id); } }
+                if root.j.state == "done": IconBtn { y: (parent.height - self.height) / 2; icon: Ic.play; tip: "Open"; clicked => { App.open-path(root.j.out); } }
+                if root.j.state == "done": IconBtn { y: (parent.height - self.height) / 2; icon: Ic.folder; tip: "Show in folder"; clicked => { App.reveal(root.j.out); } }
+                if root.j.state == "done": IconBtn { y: (parent.height - self.height) / 2; icon: Ic.copy; tip: "Copy path"; clicked => { App.copy-path(root.j.out); } }
+                if root.live: IconBtn { y: (parent.height - self.height) / 2; icon: Ic.x; tip: "Cancel"; tint: Theme.err; clicked => { root.act("cancel", root.j.id); } }
+                if !root.live: IconBtn { y: (parent.height - self.height) / 2; icon: Ic.trash; tip: "Remove from list"; clicked => { root.act("remove", root.j.id); } }
+            }
+        }
+        if root.j.state == "running" || root.j.state == "paused": Meter {
+            pct: root.j.pct;
+            busy: root.j.pct <= 0.1 && root.j.state == "running";
+            c: root.j.state == "paused" ? Theme.warn : Theme.acc;
+        }
+        if root.j.notes != "" && !root.compact: Text { text: root.j.notes; color: Theme.t2; font-size: 11px; wrap: word-wrap; font-family: Theme.font; }
+    }
+}
+
+export component Panel inherits Rectangle {
+    background: Theme.card;
+    border-radius: Theme.r-card;
+    border-width: 1px;
+    border-color: Theme.hair;
+    clip: true;
+    @children
+}
+
+// Scrolling settings column.
+export component Col inherits ScrollView {
+    in property <length> pad: 0px;
+    VerticalLayout {
+        spacing: 10px;
+        padding-right: 8px;
+        @children
+        Rectangle { vertical-stretch: 1; }
+    }
+}

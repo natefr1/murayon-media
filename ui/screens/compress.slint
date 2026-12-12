@@ -1,0 +1,144 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Num, Btn, Pill, Card, Field, Select, Seg, Toggle, Slide, Row, Banner, Chip, Stat } from "../components/controls.slint";
+import { App, FileItem, Est } from "../components/types.slint";
+import { Head, Files, Dest, EstCard, Panel, Col } from "../components/parts.slint";
+
+export struct Goal {
+    label: string,
+    sub: string,
+    icon: string,
+}
+
+export global Cmp {
+    in property <[FileItem]> files;
+    in property <int> cur;
+    in-out property <int> goal: 1;
+    in-out property <string> mb: "25";
+    in-out property <int> codec;
+    in-out property <float> crf: 23;
+    in-out property <bool> downscale: true;
+    in-out property <int> hw;
+    in property <string> orig;
+    in property <string> est-size;
+    in property <string> pct;
+    in property <string> grade;
+    in property <string> grade-kind: "off";
+    in property <string> time;
+    in property <string> warn;
+    in property <string> last;
+    in property <Est> est;
+    in property <string> dir;
+    in-out property <bool> beside;
+    callback run();
+}
+
+export component CompressScreen inherits VerticalLayout {
+    property <[Goal]> goals: [
+        { label: "Maximum quality", sub: "Visually lossless, modest savings", icon: Ic.star },
+        { label: "Balanced", sub: "Best size for the quality", icon: Ic.gauge },
+        { label: "Smallest file", sub: "Aggressive, may lower resolution", icon: Ic.compress },
+        { label: "Target size", sub: "Fit an exact size", icon: Ic.bolt },
+        { label: "Email attachment", sub: "Under 20 MB", icon: Ic.link },
+        { label: "Discord upload", sub: "Under 10 MB", icon: Ic.link },
+        { label: "Social media", sub: "1080p, fast start", icon: Ic.video },
+        { label: "Web", sub: "720p, streams quickly", icon: Ic.link },
+        { label: "Archive quality", sub: "HEVC 10-bit, keeps detail", icon: Ic.layers },
+        { label: "Custom", sub: "Choose codec and quality", icon: Ic.sliders },
+    ];
+    spacing: 12px;
+    Head {
+        title: "Compression";
+        sub: "Pick a goal. The encoder settings are worked out for you.";
+        Seg { y: (parent.height - self.height) / 2; model: ["Simple", "Creator", "Advanced"]; index: App.mode; selected(i) => { App.set-mode(i); } }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Files {
+            width: 34%;
+            files: Cmp.files;
+            current: Cmp.cur;
+            tool: "compress";
+            hint: "Drop videos, audio or images";
+            sub: "Original files are never changed";
+        }
+        VerticalLayout {
+            spacing: 10px;
+            Col {
+                vertical-stretch: 1;
+                Card {
+                    title: "GOAL";
+                    for row in [0, 1, 2, 3, 4]: HorizontalLayout {
+                        spacing: 8px;
+                        for gi in [row * 2, row * 2 + 1]: Rectangle {
+                            height: 52px;
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            min-width: 0px;
+                            border-radius: 9px;
+                            background: gi == Cmp.goal ? Theme.acc-soft : ga.has-hover ? Theme.hover : Theme.raise;
+                            border-width: 1px;
+                            border-color: gi == Cmp.goal ? Theme.acc.with-alpha(0.6) : Theme.hair;
+                            ga := TouchArea { mouse-cursor: pointer; clicked => { Cmp.goal = gi; } }
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                spacing: 10px;
+                                Icon { y: (parent.height - self.height) / 2; d: root.goals[gi].icon; size: 17px; c: gi == Cmp.goal ? Theme.acc : Theme.t1; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 1px;
+                                    Text { text: root.goals[gi].label; color: gi == Cmp.goal ? Theme.acc : Theme.t0; font-size: Theme.fs1; font-weight: 600; font-family: Theme.font; }
+                                    Text { text: root.goals[gi].sub; color: Theme.t2; font-size: 11.5px; font-family: Theme.font; overflow: elide; }
+                                }
+                            }
+                        }
+                    }
+                }
+                if Cmp.goal == 3: Card {
+                    title: "TARGET SIZE";
+                    HorizontalLayout {
+                        spacing: 6px;
+                        for m in ["5", "10", "25", "50", "100", "500", "1000"]: Chip { text: m == "1000" ? "1 GB" : m + " MB"; on: Cmp.mb == m; clicked => { Cmp.mb = m; } }
+                    }
+                    Row { label: "Custom"; Field { text <=> Cmp.mb; numeric: true; suffix: "MB"; } }
+                }
+                if Cmp.goal == 9 || App.mode >= 1: Card {
+                    title: "ENCODING";
+                    if Cmp.goal == 9: Row { label: "Codec"; Seg { model: ["H.264", "HEVC", "AV1"]; index <=> Cmp.codec; } }
+                    if Cmp.goal == 9: Row { label: "Quality (CRF)"; Slide { min: 10; max: 45; value <=> Cmp.crf; horizontal-stretch: 1; } T { text: Math.round(Cmp.crf); width: 40px; color: Theme.t1; } }
+                    Row { label: "Resolution"; Toggle { text: "Lower resolution when the bitrate is too thin"; on <=> Cmp.downscale; } }
+                    Row { label: "Hardware"; Select { model: ["Automatic", "Maximum speed", "Maximum quality", "CPU only"]; index <=> Cmp.hw; } }
+                }
+                Card {
+                    title: "RESULT";
+                    HorizontalLayout {
+                        spacing: 18px;
+                        Stat { label: "ORIGINAL"; value: Cmp.orig == "" ? "—" : Cmp.orig; }
+                        Stat { label: "ESTIMATED"; value: Cmp.est-size == "" ? "—" : Cmp.est-size; c: Theme.acc; }
+                        Stat { label: "SAVING"; value: Cmp.pct == "" ? "—" : Cmp.pct; }
+                        Stat { label: "TIME"; value: Cmp.time == "" ? "—" : Cmp.time; }
+                    }
+                    if Cmp.grade != "": HorizontalLayout { spacing: 8px; Cap { text: "QUALITY IMPACT"; vertical-alignment: center; } Pill { text: Cmp.grade; kind: Cmp.grade-kind; } }
+                    if Cmp.warn != "": Banner { kind: "warn"; text: Cmp.warn; }
+                    if Cmp.last != "": Banner { kind: "ok"; text: Cmp.last; }
+                }
+                if App.mode >= 2: EstCard { e: Cmp.est; show-args: true; }
+            }
+            Rectangle {
+                height: 52px;
+                background: Theme.card;
+                border-radius: Theme.r-card;
+                border-width: 1px;
+                border-color: Theme.hair;
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 14px;
+                    spacing: 10px;
+                    Dest { dir: Cmp.dir; key: "compress"; beside: Cmp.beside; horizontal-stretch: 1; }
+                    Toggle { text: "Beside original"; on <=> Cmp.beside; }
+                    Btn { kind: "primary"; icon: Ic.compress; text: Cmp.files.length > 1 ? "Compress " + Cmp.files.length + " files" : "Compress"; enabled: Cmp.files.length > 0; clicked => { Cmp.run(); } }
+                }
+            }
+        }
+    }
+}

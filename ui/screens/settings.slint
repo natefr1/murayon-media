@@ -1,0 +1,261 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Num, Btn, IconBtn, Pill, Card, Field, Area, Select, Seg, Toggle, Row, Banner, Dot, Divider, Mark } from "../components/controls.slint";
+import { App, KV, Opt } from "../components/types.slint";
+import { Head, Panel, Col } from "../components/parts.slint";
+import { ScrollView, AboutSlint } from "std-widgets.slint";
+
+export global Set {
+    in-out property <int> sec;
+    // General
+    in-out property <int> start-page;
+    in-out property <int> def-mode: 1;
+    in-out property <bool> tray;
+    in-out property <bool> close-tray;
+    in-out property <bool> single;
+    // Appearance
+    in-out property <int> theme;
+    in-out property <bool> calm;
+    in-out property <bool> glass;
+    in property <[Opt]> nav-items;
+    // Downloads
+    in-out property <string> dl-tpl;
+    in-out property <bool> dl-archive;
+    in-out property <int> dl-cookies;
+    in-out property <string> dl-limit;
+    in-out property <string> dl-langs;
+    in-out property <string> dl-conc: "2";
+    in-out property <bool> clip;
+    // Conversion / storage
+    in property <string> out-dir;
+    in property <[KV]> tool-dirs;
+    in-out property <string> name-tpl;
+    in-out property <int> organize;
+    in-out property <bool> make-dirs: true;
+    in property <string> temp;
+    in property <string> temp-size;
+    in property <string> free;
+    // Hardware / performance
+    in-out property <int> hw;
+    in-out property <bool> hw-decode: true;
+    in property <string> caps;
+    in property <string> gpu;
+    in-out property <string> conc: "2";
+    in-out property <bool> low-prio: true;
+    // Privacy
+    in-out property <bool> history;
+    in-out property <int> auto-del;
+    in-out property <bool> strip-default;
+    // Notifications
+    in-out property <bool> notify-done: true;
+    in-out property <bool> notify-fail: true;
+    in-out property <bool> taskbar: true;
+    // Dependencies
+    in property <[KV]> deps;
+    in-out property <int> ytdlp-channel;
+    in-out property <bool> ytdlp-auto;
+    in property <string> dep-msg;
+    in property <bool> dep-busy;
+    // Updates
+    in property <string> version;
+    in property <string> upd-msg;
+    in property <string> upd-notes;
+    in property <bool> upd-ready;
+    in-out property <bool> upd-auto;
+    // Advanced / diagnostics
+    in-out property <bool> show-args;
+    in property <string> log;
+    in property <string> data-dir;
+    in property <string> notices;
+    in property <[KV]> shell;
+    callback save();
+    callback choose-out();
+    callback choose-tool-dir(string);
+    callback clear-temp();
+    callback detect();
+    callback nav-toggle(int, bool);
+    callback dep(string);
+    callback check-updates();
+    callback install-update();
+    callback export-settings();
+    callback import-settings();
+    callback open-logs();
+    callback copy-diag();
+    callback refresh-log();
+    callback set-shell(string, bool);
+}
+
+export component SettingsScreen inherits VerticalLayout {
+    property <[string]> secs: ["General", "Appearance", "Downloads", "Conversion", "Hardware", "Performance", "Storage", "Presets", "Privacy", "Notifications", "Dependencies", "Updates", "Advanced", "Diagnostics", "About"];
+    spacing: 12px;
+    Head {
+        title: "Settings";
+        sub: "Saved automatically.";
+        HorizontalLayout {
+            y: (parent.height - self.height) / 2;
+            spacing: 8px;
+            Btn { text: "Export"; small: true; kind: "ghost"; icon: Ic.download; clicked => { Set.export-settings(); } }
+            Btn { text: "Restore…"; small: true; kind: "ghost"; icon: Ic.retry; clicked => { Set.import-settings(); } }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Panel {
+            width: 190px;
+            ScrollView {
+                VerticalLayout {
+                    padding: 8px;
+                    spacing: 1px;
+                    for s[i] in root.secs: Rectangle {
+                        height: 30px;
+                        border-radius: 7px;
+                        background: i == Set.sec ? Theme.acc-soft : sa.has-hover ? Theme.hover : transparent;
+                        sa := TouchArea { mouse-cursor: pointer; clicked => { Set.sec = i; } }
+                        Text { x: 10px; height: parent.height; text: s; color: i == Set.sec ? Theme.acc : Theme.t0; font-size: Theme.fs1; vertical-alignment: center; font-family: Theme.font; }
+                    }
+                }
+            }
+        }
+        Col {
+            horizontal-stretch: 1;
+            if Set.sec == 0: Card {
+                title: "GENERAL";
+                Row { label: "Open on"; Select { model: ["Home", "Video", "Audio", "Downloader", "Last used"]; index <=> Set.start-page; selected => { Set.save(); } } }
+                Row { label: "Default interface"; hint: "Simple shows only the essentials"; Seg { model: ["Simple", "Creator", "Advanced"]; index <=> Set.def-mode; selected => { Set.save(); } } }
+                Toggle { text: "Show in the system tray"; sub: "Quick access to the queue while you work in other apps"; on <=> Set.tray; toggled => { Set.save(); } }
+                Toggle { text: "Keep running in the tray when closed"; sub: "Jobs keep going in the background"; enabled: Set.tray; on <=> Set.close-tray; toggled => { Set.save(); } }
+            }
+            if Set.sec == 0: Card {
+                title: "WINDOWS INTEGRATION";
+                Dim { text: "Optional. Changes apply to your account only and can be undone here."; font-size: 11.5px; }
+                for s[i] in Set.shell: Toggle { text: s.k; sub: s.v; on: s.v == "On"; toggled(v) => { Set.set-shell(s.k, v); } }
+            }
+            if Set.sec == 1: Card {
+                title: "APPEARANCE";
+                Row { label: "Theme"; Seg { model: ["System", "Dark", "Light"]; index <=> Set.theme; selected => { Set.save(); } } }
+                Toggle { text: "Reduce motion"; sub: "Turn off animations"; on <=> Set.calm; toggled => { Set.save(); } }
+                Toggle { text: "Translucent window"; sub: "Windows 11 Mica backdrop. Takes effect after restarting."; on <=> Set.glass; toggled => { Set.save(); } }
+            }
+            if Set.sec == 1: Card {
+                title: "SIDEBAR";
+                Dim { text: "Choose which sections appear. Collapse the sidebar with the button at its bottom or Ctrl+B."; font-size: 11.5px; }
+                for n[i] in Set.nav-items: Toggle { text: n.label; on: n.on; enabled: n.val != "home" && n.val != "settings"; toggled(v) => { Set.nav-toggle(i, v); } }
+            }
+            if Set.sec == 2: Card {
+                title: "DOWNLOADS";
+                Row { label: "Folder"; Text { text: Set.tool-dirs.length > 2 ? Set.tool-dirs[2].v : ""; color: Theme.t1; font-size: 12px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; } Btn { text: "Change"; small: true; clicked => { Set.choose-tool-dir("download"); } } }
+                Row { label: "File names"; hint: "yt-dlp template"; Field { text <=> Set.dl-tpl; mono: true; placeholder: "%(title).150B [%(id)s].%(ext)s"; edited => { Set.save(); } } }
+                Row { label: "Run at once"; Select { model: ["1", "2", "3", "4"]; index: Set.dl-conc == "1" ? 0 : Set.dl-conc == "3" ? 2 : Set.dl-conc == "4" ? 3 : 1; selected(i) => { Set.dl-conc = i == 0 ? "1" : i == 1 ? "2" : i == 2 ? "3" : "4"; Set.save(); } } }
+                Row { label: "Speed limit"; hint: "e.g. 5M"; Field { text <=> Set.dl-limit; placeholder: "No limit"; edited => { Set.save(); } } }
+                Row { label: "Subtitle languages"; Field { text <=> Set.dl-langs; placeholder: "en"; edited => { Set.save(); } } }
+                Toggle { text: "Skip media already downloaded"; sub: "Keeps a local archive of downloaded IDs"; on <=> Set.dl-archive; toggled => { Set.save(); } }
+                Row {
+                    label: "Use browser sign-in";
+                    hint: "Only for media your account can access";
+                    Select { model: ["Off", "Edge", "Chrome", "Firefox", "Brave", "Opera", "Vivaldi"]; index <=> Set.dl-cookies; selected => { Set.save(); } }
+                }
+                Toggle { text: "Detect copied links"; sub: "Reads the clipboard only while MURAYON Media is focused, to offer a one-click download"; on <=> Set.clip; toggled => { Set.save(); } }
+            }
+            if Set.sec == 3 || Set.sec == 6: Card {
+                title: "OUTPUT";
+                Row { label: "Default folder"; Text { text: Set.out-dir; color: Theme.t1; font-size: 12px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; } Btn { text: "Change"; small: true; clicked => { Set.choose-out(); } } }
+                for d in Set.tool-dirs: Row { label: d.k; Text { text: d.v; color: Theme.t1; font-size: 12px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; } Btn { text: "Change"; small: true; clicked => { Set.choose-tool-dir(d.k); } } }
+                Row { label: "File names"; hint: "{name} {fmt} {res} {preset} {date} {time}"; Field { text <=> Set.name-tpl; mono: true; placeholder: "{name}"; edited => { Set.save(); } } }
+                Row { label: "Organize"; Seg { model: ["None", "By date", "By format"]; index <=> Set.organize; selected => { Set.save(); } } }
+                Toggle { text: "Create folders automatically"; on <=> Set.make-dirs; toggled => { Set.save(); } }
+                Banner { kind: "acc"; text: "Existing files are never overwritten. A number is added instead, like \"clip (1).mp4\"."; }
+            }
+            if Set.sec == 6: Card {
+                title: "TEMPORARY FILES";
+                Row { label: "Location"; Text { text: Set.temp; color: Theme.t1; font-size: 12px; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; } }
+                Row { label: "In use"; Num { text: Set.temp-size; horizontal-stretch: 1; } Btn { text: "Clean up"; small: true; icon: Ic.trash; clicked => { Set.clear-temp(); } } }
+                Row { label: "Free on output drive"; Num { text: Set.free; } }
+            }
+            if Set.sec == 4: Card {
+                title: "HARDWARE ACCELERATION";
+                Row { label: "Encoding"; Select { model: ["Automatic", "Maximum speed", "Maximum quality", "CPU only", "NVIDIA NVENC", "Intel Quick Sync", "AMD AMF"]; index <=> Set.hw; selected => { Set.save(); } } }
+                Toggle { text: "Hardware decoding"; sub: "Let the GPU decode the source when it can"; on <=> Set.hw-decode; toggled => { Set.save(); } }
+                Row { label: "Graphics"; Text { text: Set.gpu == "" ? "Not detected" : Set.gpu; color: Theme.t0; font-size: 12px; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; } }
+                Row { label: "Working encoders"; Text { text: Set.caps; color: Theme.t0; font-size: 12px; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; } }
+                Btn { text: "Detect again"; small: true; icon: Ic.retry; clicked => { Set.detect(); } }
+                Dim { text: "An encoder only counts as available after a short test encode succeeds. If one fails during a job, MURAYON Media retries on the CPU."; font-size: 11.5px; }
+            }
+            if Set.sec == 5: Card {
+                title: "PERFORMANCE";
+                Row { label: "Conversions at once"; Select { model: ["1", "2", "3", "4", "6", "8"]; index: Set.conc == "1" ? 0 : Set.conc == "3" ? 2 : Set.conc == "4" ? 3 : Set.conc == "6" ? 4 : Set.conc == "8" ? 5 : 1; selected(i) => { Set.conc = i == 0 ? "1" : i == 1 ? "2" : i == 2 ? "3" : i == 3 ? "4" : i == 4 ? "6" : "8"; Set.save(); } } }
+                Toggle { text: "Background priority"; sub: "Encoders run below normal priority so your computer stays responsive"; on <=> Set.low-prio; toggled => { Set.save(); } }
+            }
+            if Set.sec == 7: Card {
+                title: "PRESETS";
+                Dim { text: "Presets are stored as versioned JSON. Manage, import and update them on the Presets page."; }
+                Btn { text: "Open Presets"; small: true; icon: Ic.right; clicked => { App.nav-to("presets"); } }
+            }
+            if Set.sec == 8: Card {
+                title: "PRIVACY";
+                Banner { kind: "ok"; text: "Everything is processed on this computer. Files are never uploaded, there are no accounts and no telemetry. The network is used only for downloads you start and update checks you allow."; }
+                Toggle { text: "Keep processing history"; on <=> Set.history; toggled => { Set.save(); } }
+                Row { label: "Delete history after"; Select { model: ["Never", "1 day", "7 days", "30 days", "90 days"]; index <=> Set.auto-del; selected => { Set.save(); } } }
+                Toggle { text: "Remove metadata by default"; sub: "New conversions start with privacy mode on"; on <=> Set.strip-default; toggled => { Set.save(); } }
+            }
+            if Set.sec == 9: Card {
+                title: "NOTIFICATIONS";
+                Toggle { text: "When a job finishes"; on <=> Set.notify-done; toggled => { Set.save(); } }
+                Toggle { text: "When a job fails"; on <=> Set.notify-fail; toggled => { Set.save(); } }
+                Toggle { text: "Progress on the taskbar button"; on <=> Set.taskbar; toggled => { Set.save(); } }
+            }
+            if Set.sec == 10: Card {
+                title: "ENGINES";
+                for d in Set.deps: Row { label: d.k; label-w: 120px; Text { text: d.v; color: Theme.t0; font-size: 12px; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; font-family: Theme.mono; } }
+                if Set.dep-msg != "": Banner { kind: "acc"; text: Set.dep-msg; }
+            }
+            if Set.sec == 10: Card {
+                title: "YT-DLP";
+                Row { label: "Channel"; Seg { model: ["Stable", "Nightly"]; index <=> Set.ytdlp-channel; selected => { Set.save(); } } }
+                Toggle { text: "Check for engine updates on launch"; sub: "Asks before installing"; on <=> Set.ytdlp-auto; toggled => { Set.save(); } }
+                HorizontalLayout { spacing: 6px; Btn { text: "Update"; small: true; icon: Ic.retry; enabled: !Set.dep-busy; clicked => { Set.dep("ytdlp-update"); } } Btn { text: "Roll back"; small: true; kind: "ghost"; enabled: !Set.dep-busy; clicked => { Set.dep("ytdlp-rollback"); } } }
+            }
+            if Set.sec == 10: Card {
+                title: "FFMPEG";
+                Dim { text: "Updates come from the BtbN FFmpeg builds and are checked against their published SHA-256 before use. The previous version is kept for rollback."; font-size: 11.5px; }
+                HorizontalLayout { spacing: 6px; Btn { text: "Update FFmpeg"; small: true; icon: Ic.retry; enabled: !Set.dep-busy; clicked => { Set.dep("ffmpeg-update"); } } Btn { text: "Roll back"; small: true; kind: "ghost"; enabled: !Set.dep-busy; clicked => { Set.dep("ffmpeg-rollback"); } } Btn { text: "Use bundled"; small: true; kind: "ghost"; enabled: !Set.dep-busy; clicked => { Set.dep("ffmpeg-reset"); } } }
+            }
+            if Set.sec == 11: Card {
+                title: "UPDATES";
+                Row { label: "Installed"; Num { text: Set.version; } }
+                Toggle { text: "Check for updates on launch"; sub: "Never installs without asking"; on <=> Set.upd-auto; toggled => { Set.save(); } }
+                HorizontalLayout { spacing: 6px; Btn { text: "Check now"; small: true; icon: Ic.retry; clicked => { Set.check-updates(); } } if Set.upd-ready: Btn { text: "Download and install"; small: true; kind: "primary"; icon: Ic.download; clicked => { Set.install-update(); } } }
+                if Set.upd-msg != "": Banner { kind: Set.upd-ready ? "ok" : "acc"; text: Set.upd-msg; }
+                if Set.upd-notes != "": Area { text: Set.upd-notes; read-only: true; height: 160px; }
+            }
+            if Set.sec == 12: Card {
+                title: "ADVANCED";
+                Toggle { text: "Show generated FFmpeg arguments"; sub: "In the estimate panel in Creator mode too"; on <=> Set.show-args; toggled => { Set.save(); } }
+                Row { label: "App data"; Text { text: Set.data-dir; color: Theme.t1; font-size: 12px; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; } IconBtn { icon: Ic.open; tip: "Open"; clicked => { App.open-path(Set.data-dir); } } }
+            }
+            if Set.sec == 13: Card {
+                title: "DIAGNOSTICS";
+                vertical-stretch: 1;
+                HorizontalLayout { spacing: 6px; Btn { text: "Refresh"; small: true; icon: Ic.retry; clicked => { Set.refresh-log(); } } Btn { text: "Copy diagnostics"; small: true; icon: Ic.copy; clicked => { Set.copy-diag(); } } Btn { text: "Open logs folder"; small: true; kind: "ghost"; icon: Ic.folder; clicked => { Set.open-logs(); } } }
+                Area { text: Set.log; mono: true; read-only: true; height: 360px; }
+            }
+            if Set.sec == 14: Card {
+                title: "ABOUT";
+                HorizontalLayout {
+                    spacing: 14px;
+                    Mark { size: 56px; }
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: "MURAYON Media"; color: Theme.t0; font-size: 18px; font-weight: 650; }
+                        Dim { text: "MK1 · " + Set.version + " · by MURAYON"; }
+                    }
+                }
+                Dim { text: "No accounts, no ads, no subscriptions, no watermarks, no limits."; }
+                HorizontalLayout { alignment: start; AboutSlint { width: 220px; height: 90px; } }
+            }
+            if Set.sec == 14: Card {
+                title: "THIRD-PARTY SOFTWARE";
+                Area { text: Set.notices; mono: true; read-only: true; height: 300px; }
+            }
+        }
+    }
+}

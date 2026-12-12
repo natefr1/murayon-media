@@ -1,0 +1,222 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Btn, IconBtn, Pill, Card, Field, Select, Seg, Toggle, Slide, Row, Banner, Chip } from "../components/controls.slint";
+import { App, FileItem, Est } from "../components/types.slint";
+import { Head, Files, Dest, EstCard, Col } from "../components/parts.slint";
+
+export global Vid {
+    in property <[FileItem]> files;
+    in property <int> cur;
+    in property <[string]> fmts;
+    in-out property <int> fmt;
+    in-out property <int> quality: 1;
+    in property <[string]> presets;
+    in-out property <int> preset;
+    in-out property <int> res;
+    in-out property <string> cw;
+    in-out property <string> ch;
+    in-out property <int> fps;
+    in-out property <int> conv;
+    in-out property <int> rate;
+    in-out property <float> crf: 23;
+    in property <string> crf-label;
+    in-out property <string> kbps: "6000";
+    in-out property <bool> cbr;
+    in-out property <string> mb: "25";
+    in property <[string]> encs;
+    in-out property <int> enc;
+    in property <[string]> speeds;
+    in-out property <int> speed;
+    in-out property <string> profile;
+    in-out property <string> level;
+    in-out property <string> pix;
+    in-out property <bool> bit10;
+    in-out property <bool> two-pass;
+    in-out property <string> gop;
+    in-out property <int> scaler;
+    in-out property <int> color;
+    in-out property <string> aspect;
+    in-out property <bool> deint;
+    in-out property <bool> tonemap;
+    in-out property <bool> faststart: true;
+    in-out property <int> hw;
+    in-out property <int> rotate;
+    in-out property <bool> hflip;
+    in-out property <bool> vflip;
+    in property <[string]> aencs;
+    in-out property <int> aenc;
+    in-out property <int> akbps;
+    in-out property <int> arate;
+    in-out property <int> ach;
+    in-out property <bool> all-tracks;
+    in-out property <bool> no-audio;
+    in-out property <int> subs;
+    in-out property <string> sub-file;
+    in-out property <bool> strip;
+    in-out property <string> extra;
+    in property <string> dir;
+    in-out property <bool> beside;
+    in property <Est> est;
+    in property <bool> has-hdr;
+    callback convert();
+    callback pick-sub();
+    callback apply-preset(int);
+    callback save-preset(string);
+    callback fmt-changed(int);
+    callback enc-changed(int);
+}
+
+export component VideoScreen inherits VerticalLayout {
+    property <bool> creator: App.mode >= 1;
+    property <bool> adv: App.mode >= 2;
+    property <string> new-name;
+    spacing: 12px;
+    Head {
+        title: "Video";
+        sub: "Convert between video formats. Compatible files are remuxed instantly without quality loss.";
+        Seg { y: (parent.height - self.height) / 2; model: ["Simple", "Creator", "Advanced"]; index: App.mode; selected(i) => { App.set-mode(i); } }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Files {
+            width: 38%;
+            files: Vid.files;
+            current: Vid.cur;
+            tool: "video";
+            hint: "Drop videos here";
+            sub: "MP4, MOV, MKV, AVI, WebM, WMV, FLV, MPEG, TS, MTS, 3GP, MXF, OGV, GIF and more";
+        }
+        VerticalLayout {
+            spacing: 10px;
+            Col {
+                vertical-stretch: 1;
+                Card {
+                    title: "OUTPUT";
+                    Row { label: "Format"; Select { model: Vid.fmts; index <=> Vid.fmt; selected(i) => { Vid.fmt-changed(i); } } }
+                    if !root.creator: Row { label: "Quality"; Seg { model: ["High", "Balanced", "Small file"]; index <=> Vid.quality; } }
+                    if root.creator: Row {
+                        label: "Preset";
+                        hint: "Platform and editing targets";
+                        Select { model: Vid.presets; index <=> Vid.preset; selected(i) => { Vid.apply-preset(i); } }
+                    }
+                    if root.creator: Row { label: "Resolution"; Select { model: ["Original", "4K · 2160p", "1440p", "1080p", "720p", "540p", "480p", "360p", "Custom"]; index <=> Vid.res; } }
+                    if root.creator && Vid.res == 8: Row {
+                        label: "Custom size";
+                        hint: "Leave one side empty to keep the aspect ratio";
+                        Field { text <=> Vid.cw; placeholder: "Width"; numeric: true; suffix: "px"; }
+                        Field { text <=> Vid.ch; placeholder: "Height"; numeric: true; suffix: "px"; }
+                    }
+                    if root.creator: Row { label: "Frame rate"; Select { model: ["Original", "120", "60", "59.94", "50", "30", "29.97", "25", "24", "23.976", "15"]; index <=> Vid.fps; } }
+                    if root.adv: Row {
+                        label: "Processing";
+                        hint: "Auto copies streams when nothing needs to change";
+                        Seg { model: ["Auto", "Copy only", "Always re-encode"]; index <=> Vid.conv; }
+                    }
+                }
+                if root.creator: Card {
+                    title: "COMPRESSION";
+                    Row { label: "Codec"; Select { model: Vid.encs; index <=> Vid.enc; selected(i) => { Vid.enc-changed(i); } } }
+                    Row { label: "Rate control"; Seg { model: ["Auto", "Quality", "Bitrate", "Target size"]; index <=> Vid.rate; } }
+                    if Vid.rate == 1: Row {
+                        label: "Quality (CRF)";
+                        hint: "Lower is better and larger";
+                        Slide { min: 0; max: 51; step: 1; value <=> Vid.crf; horizontal-stretch: 1; }
+                        T { text: Math.round(Vid.crf) + " · " + Vid.crf-label; width: 120px; color: Theme.t1; }
+                    }
+                    if Vid.rate == 2: Row {
+                        label: "Video bitrate";
+                        Field { text <=> Vid.kbps; numeric: true; suffix: "kbps"; }
+                        Toggle { text: "Constant (CBR)"; on <=> Vid.cbr; }
+                    }
+                    if Vid.rate == 3: Row {
+                        label: "Target size";
+                        hint: "Two-pass encode to land under this size";
+                        Field { text <=> Vid.mb; numeric: true; suffix: "MB"; }
+                    }
+                    if root.adv: Row { label: "Two-pass"; Toggle { on <=> Vid.two-pass; text: "Analyze first for more accurate bitrate"; } }
+                    Row {
+                        label: "Hardware";
+                        Select { model: ["Automatic", "Maximum speed", "Maximum quality", "CPU only", "NVIDIA NVENC", "Intel Quick Sync", "AMD AMF"]; index <=> Vid.hw; }
+                    }
+                }
+                if root.adv: Card {
+                    title: "ENCODER";
+                    Row { label: "Speed preset"; Select { model: Vid.speeds; index <=> Vid.speed; } }
+                    Row {
+                        label: "Profile / level";
+                        Field { text <=> Vid.profile; placeholder: "auto (e.g. high)"; }
+                        Field { text <=> Vid.level; placeholder: "auto (e.g. 4.1)"; }
+                    }
+                    Row { label: "Pixel format"; Field { text <=> Vid.pix; placeholder: "auto (e.g. yuv420p)"; mono: true; } Toggle { text: "10-bit"; on <=> Vid.bit10; } }
+                    Row { label: "Keyframe interval"; Field { text <=> Vid.gop; placeholder: "auto"; numeric: true; suffix: "frames"; } }
+                    Row { label: "Scaling"; Select { model: ["Lanczos", "Bicubic", "Bilinear", "Spline", "Area", "Nearest"]; index <=> Vid.scaler; } }
+                    Row { label: "Color space"; Select { model: ["Keep source", "BT.709 (HD)", "BT.2020", "BT.601 (SD)"]; index <=> Vid.color; } }
+                    Row { label: "Aspect ratio"; Field { text <=> Vid.aspect; placeholder: "keep (e.g. 16:9)"; } }
+                    Row { label: "Interlacing"; Toggle { text: "Deinterlace"; on <=> Vid.deint; } }
+                    Row {
+                        label: "HDR";
+                        hint: Vid.has-hdr ? "Source is HDR" : "Source is SDR";
+                        Toggle { text: "Tone map to SDR"; sub: "Off keeps HDR when the codec supports 10-bit"; on <=> Vid.tonemap; }
+                    }
+                    Row { label: "Streaming"; Toggle { text: "Fast start (index at the front)"; on <=> Vid.faststart; } }
+                }
+                if root.creator: Card {
+                    title: "PICTURE";
+                    Row { label: "Rotate"; Seg { model: ["0°", "90°", "180°", "270°"]; index <=> Vid.rotate; } }
+                    Row { label: "Flip"; Toggle { text: "Horizontal"; on <=> Vid.hflip; } Toggle { text: "Vertical"; on <=> Vid.vflip; } }
+                }
+                if root.creator: Card {
+                    title: "AUDIO";
+                    Row { label: "Codec"; Select { model: Vid.aencs; index <=> Vid.aenc; } }
+                    Row { label: "Bitrate"; Select { model: ["Auto", "64 kbps", "96 kbps", "128 kbps", "160 kbps", "192 kbps", "256 kbps", "320 kbps"]; index <=> Vid.akbps; } }
+                    if root.adv: Row { label: "Sample rate"; Select { model: ["Original", "44.1 kHz", "48 kHz", "96 kHz"]; index <=> Vid.arate; } }
+                    if root.adv: Row { label: "Channels"; Select { model: ["Original", "Mono", "Stereo", "5.1"]; index <=> Vid.ach; } }
+                    Row { label: "Tracks"; Toggle { text: "Keep all audio tracks"; on <=> Vid.all-tracks; } Toggle { text: "Remove audio"; on <=> Vid.no-audio; } }
+                }
+                if root.creator: Card {
+                    title: "SUBTITLES & METADATA";
+                    Row { label: "Subtitles"; Seg { model: ["Keep", "Remove", "Burn in", "Add file"]; index <=> Vid.subs; } }
+                    if Vid.subs >= 2: Row {
+                        label: Vid.subs == 2 ? "Burn file" : "Subtitle file";
+                        hint: Vid.subs == 2 ? "Empty burns the first track in the video" : "";
+                        Field { text <=> Vid.sub-file; placeholder: "SRT, ASS or VTT"; }
+                        Btn { text: "Browse"; small: true; clicked => { Vid.pick-sub(); } }
+                    }
+                    Row { label: "Privacy"; Toggle { text: "Remove metadata"; sub: "Tags, GPS, chapters and encoder strings"; on <=> Vid.strip; } }
+                }
+                if root.adv: Card {
+                    title: "EXTRA FFMPEG OPTIONS";
+                    Field { text <=> Vid.extra; mono: true; placeholder: "-tune film -x264-params aq-mode=3"; }
+                    Dim { text: "Validated before use: options that read or write other files aren't allowed. Runs as an argument list, never through a shell."; font-size: 11px; }
+                }
+                if root.creator: HorizontalLayout {
+                    spacing: 8px;
+                    Field { text <=> root.new-name; placeholder: "Preset name"; }
+                    Btn { text: "Save as preset"; icon: Ic.star; enabled: root.new-name != ""; clicked => { Vid.save-preset(root.new-name); root.new-name = ""; } }
+                }
+                EstCard { e: Vid.est; show-args: root.adv; }
+            }
+            Rectangle {
+                height: 52px;
+                background: Theme.card;
+                border-radius: Theme.r-card;
+                border-width: 1px;
+                border-color: Theme.hair;
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 14px;
+                    spacing: 10px;
+                    Dest { dir: Vid.dir; key: "video"; beside: Vid.beside; horizontal-stretch: 1; }
+                    Toggle { text: "Beside original"; on <=> Vid.beside; }
+                    Btn {
+                        kind: "primary";
+                        icon: Ic.play;
+                        text: Vid.files.length > 1 ? "Convert " + Vid.files.length + " files" : "Convert";
+                        enabled: Vid.files.length > 0;
+                        clicked => { Vid.convert(); }
+                    }
+                }
+            }
+        }
+    }
+}

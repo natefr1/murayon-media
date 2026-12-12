@@ -1,0 +1,193 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Num, Btn, IconBtn, Pill, Card, Field, Select, Seg, Toggle, Slide, Row, Banner } from "../components/controls.slint";
+import { App, FileItem } from "../components/types.slint";
+import { Head, Files, Dest, Panel, Col } from "../components/parts.slint";
+
+export global Img {
+    in property <[FileItem]> files;
+    in property <int> cur;
+    in-out property <int> tool;
+    in property <[string]> fmts;
+    in-out property <int> fmt;
+    in-out property <float> quality: 85;
+    in-out property <bool> lossless;
+    in-out property <int> size-mode;
+    in-out property <string> w;
+    in-out property <string> h;
+    in-out property <string> pct: "50";
+    in-out property <int> rotate;
+    in-out property <bool> hflip;
+    in-out property <bool> vflip;
+    in-out property <bool> crop;
+    in-out property <string> cx: "0";
+    in-out property <string> cy: "0";
+    in-out property <string> cw;
+    in-out property <string> ch;
+    in-out property <bool> bg;
+    in-out property <string> bg-color: "#ffffff";
+    in-out property <bool> exif;
+    in-out property <string> dpi;
+    in-out property <string> fps: "1";
+    in-out property <int> frame-fmt;
+    in-out property <string> start;
+    in-out property <string> end;
+    in-out property <string> at: "0";
+    in-out property <string> cols: "4";
+    in-out property <string> rows: "4";
+    in-out property <string> tw: "1280";
+    in-out property <bool> as-gif;
+    in-out property <string> show-fps: "1";
+    in property <string> dir;
+    in-out property <bool> beside;
+    in property <bool> cmp;
+    in property <image> before;
+    in property <image> after;
+    in property <string> before-info;
+    in property <string> after-info;
+    in-out property <float> split: 0.5;
+    in property <string> info;
+    callback run();
+    callback close-cmp();
+}
+
+export component ImagesScreen inherits VerticalLayout {
+    property <bool> creator: App.mode >= 1;
+    spacing: 12px;
+    Head {
+        title: "Images";
+        sub: "Convert, resize and compress images, and move between video and still frames.";
+        Seg { y: (parent.height - self.height) / 2; model: ["Convert", "Video → frames", "Frames → video", "Screenshot", "Contact sheet"]; index <=> Img.tool; }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Files {
+            width: 38%;
+            files: Img.files;
+            current: Img.cur;
+            tool: "image";
+            hint: Img.tool == 0 || Img.tool == 2 ? "Drop images here" : "Drop a video here";
+            sub: Img.tool == 0 ? "JPG, PNG, WebP, HEIC, HEIF, AVIF, BMP, TIFF, ICO, GIF, SVG" : Img.tool == 2 ? "Images are used in name order" : "Any supported video";
+        }
+        VerticalLayout {
+            spacing: 10px;
+            if Img.cmp: Panel {
+                vertical-stretch: 1;
+                min-height: 260px;
+                cbox := Rectangle {
+                    x: 10px;
+                    y: 10px;
+                    width: parent.width - 20px;
+                    height: parent.height - 56px;
+                    clip: true;
+                    border-radius: 8px;
+                    background: Theme.canvas;
+                    Image { width: parent.width; height: parent.height; source: Img.after; image-fit: contain; }
+                    Rectangle {
+                        x: 0;
+                        width: parent.width * Img.split;
+                        height: parent.height;
+                        clip: true;
+                        Image { x: 0; width: cbox.width; height: parent.height; source: Img.before; image-fit: contain; }
+                    }
+                    Rectangle { x: parent.width * Img.split - 1px; width: 2px; height: parent.height; background: Theme.acc; }
+                    Rectangle {
+                        x: parent.width * Img.split - 14px;
+                        y: (parent.height - 28px) / 2;
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 14px;
+                        background: Theme.acc;
+                        Icon { d: "M9 7 L4 12 L9 17 M15 7 L20 12 L15 17"; size: 16px; c: Theme.acc-text; }
+                    }
+                    TouchArea {
+                        mouse-cursor: MouseCursor.ew-resize;
+                        moved => { if self.pressed { Img.split = Math.clamp(self.mouse-x / self.width, 0, 1); } }
+                        pointer-event(e) => { if e.kind == PointerEventKind.down { Img.split = Math.clamp(self.mouse-x / self.width, 0, 1); } }
+                    }
+                    Pill { x: 8px; y: 8px; text: "BEFORE · " + Img.before-info; kind: "off"; }
+                    Pill { x: parent.width - self.width - 8px; y: 8px; text: "AFTER · " + Img.after-info; kind: "acc"; }
+                }
+                HorizontalLayout {
+                    y: parent.height - 42px;
+                    height: 32px;
+                    padding-left: 12px;
+                    padding-right: 10px;
+                    Dim { text: "Drag across the image to compare."; font-size: 11.5px; horizontal-stretch: 1; }
+                    Btn { text: "Close"; small: true; clicked => { Img.close-cmp(); } }
+                }
+            }
+            if !Img.cmp: Col {
+                vertical-stretch: 1;
+                if Img.tool == 0: Card {
+                    title: "FORMAT";
+                    Row { label: "Convert to"; Select { model: Img.fmts; index <=> Img.fmt; } }
+                    if Img.fmt <= 3: Row { label: "Quality"; Slide { min: 1; max: 100; value <=> Img.quality; enabled: !Img.lossless; horizontal-stretch: 1; } T { text: Img.lossless ? "Lossless" : Math.round(Img.quality); width: 64px; color: Theme.t1; } }
+                    if Img.fmt == 2 || Img.fmt == 3: Row { label: ""; Toggle { text: "Lossless"; on <=> Img.lossless; } }
+                }
+                if Img.tool == 0: Card {
+                    title: "SIZE";
+                    Seg { model: ["Original", "Width", "Height", "Percent", "Exact"]; index <=> Img.size-mode; }
+                    if Img.size-mode == 1 || Img.size-mode == 4: Row { label: "Width"; Field { text <=> Img.w; numeric: true; suffix: "px"; } }
+                    if Img.size-mode == 2 || Img.size-mode == 4: Row { label: "Height"; Field { text <=> Img.h; numeric: true; suffix: "px"; } }
+                    if Img.size-mode == 3: Row { label: "Scale"; Field { text <=> Img.pct; numeric: true; suffix: "%"; } }
+                    if Img.info != "": Dim { text: Img.info; font-size: 11.5px; }
+                }
+                if Img.tool == 0 && root.creator: Card {
+                    title: "EDIT";
+                    Row { label: "Rotate"; Seg { model: ["0°", "90°", "180°", "270°"]; index <=> Img.rotate; } }
+                    Row { label: "Flip"; Toggle { text: "Horizontal"; on <=> Img.hflip; } Toggle { text: "Vertical"; on <=> Img.vflip; } }
+                    Row { label: "Crop"; Toggle { on <=> Img.crop; text: "Crop"; } }
+                    if Img.crop: Row { label: "Area"; hint: "x, y, width, height in pixels"; Field { text <=> Img.cx; numeric: true; } Field { text <=> Img.cy; numeric: true; } Field { text <=> Img.cw; numeric: true; placeholder: "w"; } Field { text <=> Img.ch; numeric: true; placeholder: "h"; } }
+                    Row { label: "Transparency"; Toggle { text: "Fill background"; on <=> Img.bg; } if Img.bg: Field { text <=> Img.bg-color; width: 110px; mono: true; } }
+                    Row { label: "EXIF"; hint: "Kept for JPEG to JPEG"; Toggle { text: "Keep camera data"; on <=> Img.exif; } }
+                    Row { label: "DPI"; hint: "JPEG and PNG"; Field { text <=> Img.dpi; numeric: true; placeholder: "Unchanged"; } }
+                }
+                if Img.tool == 1: Card {
+                    title: "EXTRACT FRAMES";
+                    Row { label: "Frames per second"; hint: "0 extracts every frame"; Field { text <=> Img.fps; numeric: true; } }
+                    Row { label: "Image format"; Seg { model: ["PNG", "JPG"]; index <=> Img.frame-fmt; } }
+                    Row { label: "Range"; hint: "Optional, seconds or m:ss"; Field { text <=> Img.start; placeholder: "Start"; } Field { text <=> Img.end; placeholder: "End"; } }
+                    Dim { text: "Frames are saved into a new folder named after the video."; font-size: 11.5px; }
+                }
+                if Img.tool == 2: Card {
+                    title: "FRAMES TO VIDEO";
+                    Row { label: "Images per second"; Field { text <=> Img.show-fps; numeric: true; } }
+                    Row { label: "Width"; Field { text <=> Img.tw; numeric: true; suffix: "px"; } }
+                    Row { label: "Output"; Toggle { text: "Animated GIF instead of MP4"; on <=> Img.as-gif; } }
+                }
+                if Img.tool == 3: Card {
+                    title: "SCREENSHOT";
+                    Row { label: "Time"; hint: "Seconds or m:ss"; Field { text <=> Img.at; } }
+                    Row { label: "Format"; Seg { model: ["PNG", "JPG"]; index <=> Img.frame-fmt; } }
+                }
+                if Img.tool == 4: Card {
+                    title: "CONTACT SHEET";
+                    Row { label: "Grid"; Field { text <=> Img.cols; numeric: true; suffix: "cols"; } Field { text <=> Img.rows; numeric: true; suffix: "rows"; } }
+                    Row { label: "Thumbnail width"; Field { text <=> Img.tw; numeric: true; suffix: "px"; } }
+                }
+            }
+            Rectangle {
+                height: 52px;
+                background: Theme.card;
+                border-radius: Theme.r-card;
+                border-width: 1px;
+                border-color: Theme.hair;
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 14px;
+                    spacing: 10px;
+                    Dest { dir: Img.dir; key: "image"; beside: Img.beside; horizontal-stretch: 1; }
+                    Toggle { text: "Beside original"; on <=> Img.beside; }
+                    Btn {
+                        kind: "primary";
+                        icon: Ic.play;
+                        text: Img.tool == 0 ? (Img.files.length > 1 ? "Convert " + Img.files.length + " images" : "Convert") : Img.tool == 1 ? "Extract" : Img.tool == 2 ? "Create" : Img.tool == 3 ? "Capture" : "Create sheet";
+                        enabled: Img.files.length > 0;
+                        clicked => { Img.run(); }
+                    }
+                }
+            }
+        }
+    }
+}

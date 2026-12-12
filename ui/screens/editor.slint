@@ -1,0 +1,322 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Num, Btn, IconBtn, Pill, Card, Field, Select, Seg, Toggle, Slide, Row, Banner, Chip, Meter, Divider } from "../components/controls.slint";
+import { App, FileItem, Opt, KV } from "../components/types.slint";
+import { Head, Drop, Files, Dest, Panel, Col } from "../components/parts.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export global Ed {
+    in property <bool> has-file;
+    in property <string> name;
+    in property <string> info;
+    in property <float> dur: 1;
+    in-out property <float> pos;
+    in property <image> frame;
+    in property <bool> has-frame;
+    in property <bool> loading;
+    in property <image> wave;
+    in property <bool> has-wave;
+    in property <bool> has-video;
+    in property <string> pos-label;
+    in-out property <float> start;
+    in-out property <float> end;
+    in property <string> start-label;
+    in property <string> end-label;
+    in-out property <bool> lossless;
+    in property <string> key-note;
+    in-out property <int> tab;
+    in-out property <bool> crop;
+    in-out property <string> cx: "0";
+    in-out property <string> cy: "0";
+    in-out property <string> cw;
+    in-out property <string> ch;
+    in-out property <int> rotate;
+    in-out property <bool> hflip;
+    in-out property <bool> vflip;
+    in-out property <float> speed: 1;
+    in-out property <string> loops: "1";
+    in-out property <bool> text-on;
+    in-out property <string> text;
+    in-out property <int> text-pos: 5;
+    in-out property <string> text-size;
+    in-out property <string> text-color: "#ffffff";
+    in-out property <string> text-from;
+    in-out property <string> text-to;
+    in-out property <bool> mark-on;
+    in-out property <string> mark;
+    in-out property <int> mark-pos: 3;
+    in-out property <float> mark-scale: 18;
+    in-out property <float> mark-op: 85;
+    in-out property <string> vfade-in;
+    in-out property <string> vfade-out;
+    in-out property <string> afade-in;
+    in-out property <string> afade-out;
+    in-out property <int> audio;
+    in-out property <string> audio-file;
+    in-out property <int> subs;
+    in-out property <string> sub-file;
+    in property <[string]> fmts;
+    in-out property <int> fmt;
+    in property <[FileItem]> clips;
+    in-out property <bool> merge-copy;
+    in-out property <string> split-at;
+    in-out property <bool> split-copy: true;
+    in-out property <string> frames-fps: "1";
+    in property <[Opt]> tracks;
+    in property <[Opt]> sub-streams;
+    in-out property <int> sub-fmt;
+    in property <[KV]> chapters;
+    in-out property <string> gif-fps: "15";
+    in-out property <string> gif-w: "480";
+    in property <string> dir;
+    callback open();
+    callback seek(float);
+    callback step(int);
+    callback mark-in();
+    callback mark-out();
+    callback reset-range();
+    callback export();
+    callback merge();
+    callback split();
+    callback frames();
+    callback gif();
+    callback extract-track(int);
+    callback extract-sub(int);
+    callback convert-sub();
+    callback pick(string);
+    callback chap-add();
+    callback chap-remove(int);
+    callback chap-edit(int, string, string);
+    callback chap-save();
+    callback play();
+}
+
+export component EditorScreen inherits VerticalLayout {
+    spacing: 12px;
+    Head {
+        title: "Media Editor";
+        sub: "Trim, crop, overlay and fix common issues without a full editing suite.";
+        if Ed.has-file: Btn { y: (parent.height - self.height) / 2; text: "Open another"; icon: Ic.folder; kind: "ghost"; clicked => { Ed.open(); } }
+    }
+    if !Ed.has-file && Ed.tab != 3: Drop {
+        vertical-stretch: 1;
+        big: true;
+        tool: "edit";
+        folder: false;
+        title: "Open a video or audio file";
+        sub: "Or switch to Merge to join several clips.";
+    }
+    if !Ed.has-file && Ed.tab != 3: HorizontalLayout { alignment: center; Btn { text: "Merge clips instead"; kind: "ghost"; icon: Ic.layers; clicked => { Ed.tab = 3; } } }
+    if Ed.has-file || Ed.tab == 3: HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 10px;
+            horizontal-stretch: 3;
+            if Ed.tab != 3: Panel {
+                vertical-stretch: 1;
+                min-height: 240px;
+                Rectangle {
+                    x: 10px;
+                    y: 10px;
+                    width: parent.width - 20px;
+                    height: parent.height - 20px;
+                    border-radius: 8px;
+                    background: #000000;
+                    clip: true;
+                    if Ed.has-frame: Image { width: parent.width; height: parent.height; source: Ed.frame; image-fit: contain; }
+                    if !Ed.has-video && Ed.has-wave: Image { x: 16px; width: parent.width - 32px; height: parent.height * 0.6; y: parent.height * 0.2; source: Ed.wave; image-fit: fill; colorize: Theme.acc; }
+                    if Ed.loading: Meter { y: parent.height - 6px; width: parent.width; height: 3px; busy: true; }
+                    Rectangle {
+                        x: 8px;
+                        y: 8px;
+                        width: nm.preferred-width + 16px;
+                        height: 22px;
+                        border-radius: 6px;
+                        background: #000000aa;
+                        nm := Text { text: Ed.name; color: #ffffff; font-size: 11.5px; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+            }
+            if Ed.tab != 3: Panel {
+                height: 124px;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    // Timeline with in/out range
+                    Rectangle {
+                        height: 40px;
+                        border-radius: 6px;
+                        background: Theme.canvas;
+                        clip: true;
+                        if Ed.has-wave: Image { width: parent.width; height: parent.height; source: Ed.wave; image-fit: fill; colorize: Theme.t2.with-alpha(0.6); }
+                        Rectangle {
+                            x: Ed.start / Ed.dur * parent.width;
+                            width: (Ed.end - Ed.start) / Ed.dur * parent.width;
+                            height: parent.height;
+                            background: Theme.acc.with-alpha(0.18);
+                            border-width: 1px;
+                            border-color: Theme.acc;
+                        }
+                        Rectangle { x: Ed.pos / Ed.dur * parent.width - 1px; width: 2px; height: parent.height; background: Theme.t0; }
+                        tl := TouchArea {
+                            mouse-cursor: MouseCursor.pointer;
+                            pointer-event(e) => {
+                                if e.kind == PointerEventKind.down { Ed.pos = Math.clamp(self.mouse-x / self.width, 0, 1) * Ed.dur; }
+                                if e.kind == PointerEventKind.up { Ed.seek(Ed.pos); }
+                            }
+                            moved => { if self.pressed { Ed.pos = Math.clamp(self.mouse-x / self.width, 0, 1) * Ed.dur; } }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        IconBtn { icon: Ic.left; tip: "Previous frame"; clicked => { Ed.step(-1); } }
+                        IconBtn { icon: Ic.play; tip: "Play from here"; clicked => { Ed.play(); } }
+                        IconBtn { icon: Ic.right; tip: "Next frame"; clicked => { Ed.step(1); } }
+                        Num { text: Ed.pos-label; width: 110px; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Btn { text: "Set start"; small: true; icon: "M7 4 V20 M7 12 H18"; clicked => { Ed.mark-in(); } }
+                        Num { text: Ed.start-label + " – " + Ed.end-label; }
+                        Btn { text: "Set end"; small: true; icon: "M17 4 V20 M17 12 H6"; clicked => { Ed.mark-out(); } }
+                        IconBtn { icon: Ic.retry; tip: "Reset range"; clicked => { Ed.reset-range(); } }
+                    }
+                    Dim { text: Ed.info; font-size: 11px; }
+                }
+            }
+            if Ed.tab == 3: Files {
+                vertical-stretch: 1;
+                files: Ed.clips;
+                current: -1;
+                tool: "merge";
+                folder: false;
+                hint: "Drop the clips to join";
+                sub: "They're joined in list order. Remove and re-add to reorder.";
+            }
+        }
+        VerticalLayout {
+            spacing: 10px;
+            horizontal-stretch: 2;
+            min-width: 340px;
+            Seg { model: ["Edit", "Overlay", "Audio · Subs", "Merge", "Split", "Extract", "Chapters"]; index <=> Ed.tab; }
+            Col {
+                vertical-stretch: 1;
+                if Ed.tab == 0: Card {
+                    title: "TRIM";
+                    Toggle { text: "Lossless trim"; sub: "Instant and lossless, but cuts snap to the nearest keyframe"; on <=> Ed.lossless; }
+                    if Ed.key-note != "": Dim { text: Ed.key-note; font-size: 11.5px; }
+                }
+                if Ed.tab == 0 && Ed.has-video: Card {
+                    title: "PICTURE";
+                    Row { label: "Crop"; label-w: 90px; Toggle { on <=> Ed.crop; text: "Crop"; } }
+                    if Ed.crop: Row { label: "Area"; label-w: 90px; Field { text <=> Ed.cx; numeric: true; placeholder: "x"; } Field { text <=> Ed.cy; numeric: true; placeholder: "y"; } Field { text <=> Ed.cw; numeric: true; placeholder: "w"; } Field { text <=> Ed.ch; numeric: true; placeholder: "h"; } }
+                    Row { label: "Rotate"; label-w: 90px; Seg { model: ["0°", "90°", "180°", "270°"]; index <=> Ed.rotate; } }
+                    Row { label: "Flip"; label-w: 90px; Toggle { text: "Horizontal"; on <=> Ed.hflip; } Toggle { text: "Vertical"; on <=> Ed.vflip; } }
+                }
+                if Ed.tab == 0: Card {
+                    title: "TIME";
+                    Row { label: "Speed"; label-w: 90px; Slide { min: 0.25; max: 4; step: 0.05; value <=> Ed.speed; horizontal-stretch: 1; } T { text: Math.round(Ed.speed * 100) / 100 + "×"; width: 48px; color: Theme.t1; } }
+                    Row { label: "Loop"; label-w: 90px; Field { text <=> Ed.loops; numeric: true; suffix: "times"; } }
+                    Row { label: "Video fade"; label-w: 90px; Field { text <=> Ed.vfade-in; placeholder: "In"; suffix: "s"; numeric: true; } Field { text <=> Ed.vfade-out; placeholder: "Out"; suffix: "s"; numeric: true; } }
+                    Row { label: "Audio fade"; label-w: 90px; Field { text <=> Ed.afade-in; placeholder: "In"; suffix: "s"; numeric: true; } Field { text <=> Ed.afade-out; placeholder: "Out"; suffix: "s"; numeric: true; } }
+                }
+                if Ed.tab == 1: Card {
+                    title: "TEXT";
+                    Toggle { text: "Add a text overlay"; on <=> Ed.text-on; }
+                    if Ed.text-on: Field { text <=> Ed.text; placeholder: "Text"; }
+                    if Ed.text-on: Row { label: "Position"; label-w: 90px; Select { model: ["Top left", "Top right", "Bottom left", "Bottom right", "Center", "Bottom", "Top"]; index <=> Ed.text-pos; } }
+                    if Ed.text-on: Row { label: "Size · color"; label-w: 90px; Field { text <=> Ed.text-size; placeholder: "Auto"; numeric: true; suffix: "px"; } Field { text <=> Ed.text-color; mono: true; } }
+                    if Ed.text-on: Row { label: "Show"; label-w: 90px; Field { text <=> Ed.text-from; placeholder: "From"; } Field { text <=> Ed.text-to; placeholder: "To"; } }
+                }
+                if Ed.tab == 1: Card {
+                    title: "WATERMARK";
+                    Toggle { text: "Add your logo or watermark"; on <=> Ed.mark-on; }
+                    if Ed.mark-on: HorizontalLayout { spacing: 6px; Field { text <=> Ed.mark; placeholder: "PNG with transparency"; } Btn { text: "Browse"; small: true; clicked => { Ed.pick("mark"); } } }
+                    if Ed.mark-on: Row { label: "Position"; label-w: 90px; Select { model: ["Top left", "Top right", "Bottom left", "Bottom right", "Center"]; index <=> Ed.mark-pos; } }
+                    if Ed.mark-on: Row { label: "Width"; label-w: 90px; Slide { min: 5; max: 60; value <=> Ed.mark-scale; horizontal-stretch: 1; } T { text: Math.round(Ed.mark-scale) + "%"; width: 44px; color: Theme.t1; } }
+                    if Ed.mark-on: Row { label: "Opacity"; label-w: 90px; Slide { min: 10; max: 100; value <=> Ed.mark-op; horizontal-stretch: 1; } T { text: Math.round(Ed.mark-op) + "%"; width: 44px; color: Theme.t1; } }
+                    Dim { text: "To remove an existing watermark from content you're allowed to edit, crop it out on the Edit tab."; font-size: 11px; }
+                }
+                if Ed.tab == 2: Card {
+                    title: "AUDIO";
+                    Seg { model: ["Keep", "Replace", "Remove"]; index <=> Ed.audio; }
+                    if Ed.audio == 1: HorizontalLayout { spacing: 6px; Field { text <=> Ed.audio-file; placeholder: "Audio file"; } Btn { text: "Browse"; small: true; clicked => { Ed.pick("audio"); } } }
+                }
+                if Ed.tab == 2: Card {
+                    title: "SUBTITLES";
+                    Seg { model: ["None", "Embed (soft)", "Burn in"]; index <=> Ed.subs; }
+                    if Ed.subs > 0: HorizontalLayout { spacing: 6px; Field { text <=> Ed.sub-file; placeholder: "SRT, ASS or VTT"; } Btn { text: "Browse"; small: true; clicked => { Ed.pick("sub"); } } }
+                    Divider {}
+                    Cap { text: "CONVERT A SUBTITLE FILE"; }
+                    HorizontalLayout { spacing: 6px; Seg { model: ["SRT", "ASS", "VTT"]; index <=> Ed.sub-fmt; } Btn { text: "Convert file…"; small: true; clicked => { Ed.convert-sub(); } } }
+                }
+                if Ed.tab == 3: Card {
+                    title: "MERGE CLIPS";
+                    Toggle { text: "Join without re-encoding"; sub: "Only when every clip has the same codecs, size and frame rate"; on <=> Ed.merge-copy; }
+                    Dim { text: "Otherwise clips are scaled to the first clip's size and frame rate and encoded as H.264."; font-size: 11.5px; }
+                    Btn { kind: "primary"; text: "Merge " + Ed.clips.length + " clips"; icon: Ic.layers; enabled: Ed.clips.length > 1; clicked => { Ed.merge(); } }
+                }
+                if Ed.tab == 4: Card {
+                    title: "SPLIT";
+                    Row { label: "Split at"; label-w: 90px; Field { text <=> Ed.split-at; placeholder: "1:30, 3:00"; } }
+                    Toggle { text: "Without re-encoding"; sub: "Cuts snap to keyframes"; on <=> Ed.split-copy; }
+                    Btn { kind: "primary"; text: "Split"; icon: Ic.scissors; enabled: Ed.split-at != ""; clicked => { Ed.split(); } }
+                }
+                if Ed.tab == 5: Card {
+                    title: "FRAMES & GIF";
+                    Row { label: "Frames/sec"; label-w: 90px; Field { text <=> Ed.frames-fps; numeric: true; } Btn { text: "Extract frames"; small: true; clicked => { Ed.frames(); } } }
+                    Row { label: "GIF"; label-w: 90px; Field { text <=> Ed.gif-fps; numeric: true; suffix: "fps"; } Field { text <=> Ed.gif-w; numeric: true; suffix: "px"; } Btn { text: "Make GIF"; small: true; clicked => { Ed.gif(); } } }
+                    Dim { text: "Uses the start and end you've set on the timeline."; font-size: 11.5px; }
+                }
+                if Ed.tab == 5: Card {
+                    title: "AUDIO TRACKS";
+                    if Ed.tracks.length == 0: Dim { text: "No audio tracks."; }
+                    for t[i] in Ed.tracks: HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout { horizontal-stretch: 1; T { text: t.label; } Dim { text: t.sub; font-size: 11px; } }
+                        Btn { text: "Extract"; small: true; clicked => { Ed.extract-track(i); } }
+                    }
+                }
+                if Ed.tab == 5: Card {
+                    title: "SUBTITLE TRACKS";
+                    if Ed.sub-streams.length == 0: Dim { text: "No subtitle tracks."; }
+                    if Ed.sub-streams.length > 0: Seg { model: ["SRT", "ASS", "VTT"]; index <=> Ed.sub-fmt; }
+                    for t[i] in Ed.sub-streams: HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout { horizontal-stretch: 1; T { text: t.label; } Dim { text: t.sub; font-size: 11px; } }
+                        Btn { text: "Extract"; small: true; clicked => { Ed.extract-sub(i); } }
+                    }
+                }
+                if Ed.tab == 6: Card {
+                    title: "CHAPTERS";
+                    Dim { text: "Start time and title for each chapter. Saved into a copy without re-encoding."; font-size: 11.5px; }
+                    for c[i] in Ed.chapters: HorizontalLayout {
+                        spacing: 6px;
+                        Field { text: c.k; width: 90px; mono: true; edited(v) => { Ed.chap-edit(i, v, c.v); } }
+                        Field { text: c.v; edited(v) => { Ed.chap-edit(i, c.k, v); } }
+                        IconBtn { y: (parent.height - self.height) / 2; icon: Ic.x; tip: "Remove"; clicked => { Ed.chap-remove(i); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Btn { text: "Add at playhead"; small: true; icon: Ic.plus; clicked => { Ed.chap-add(); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        Btn { text: "Save chapters"; small: true; kind: "primary"; enabled: Ed.chapters.length > 0; clicked => { Ed.chap-save(); } }
+                    }
+                }
+            }
+            if Ed.tab <= 2: Rectangle {
+                height: 52px;
+                background: Theme.card;
+                border-radius: Theme.r-card;
+                border-width: 1px;
+                border-color: Theme.hair;
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 14px;
+                    spacing: 10px;
+                    Select { model: Ed.fmts; index <=> Ed.fmt; width: 130px; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Btn { kind: "primary"; icon: Ic.play; text: "Export"; enabled: Ed.has-file; clicked => { Ed.export(); } }
+                }
+            }
+        }
+    }
+}

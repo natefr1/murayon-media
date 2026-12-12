@@ -1,0 +1,215 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Num, Btn, IconBtn, Pill, Card, Field, Area, Select, Seg, Toggle, Row, Banner, Chip, Meter } from "../components/controls.slint";
+import { App, Opt, JobItem } from "../components/types.slint";
+import { Head, Dest, JobRow, Panel, Col } from "../components/parts.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export global Dl {
+    in-out property <string> url;
+    in property <bool> busy;
+    in property <string> err;
+    in property <bool> has-info;
+    in property <string> title;
+    in property <string> author;
+    in property <string> dur;
+    in property <string> site;
+    in property <image> thumb;
+    in property <bool> has-thumb;
+    in property <bool> playlist;
+    in property <string> count;
+    in property <bool> live;
+    in property <int> links;
+    in-out property <int> kind;
+    in property <[Opt]> qualities;
+    in-out property <int> q;
+    in-out property <int> vfmt;
+    in-out property <int> afmt;
+    in-out property <int> akbps: 3;
+    in-out property <bool> subs;
+    in-out property <bool> auto-subs;
+    in-out property <string> langs: "en";
+    in-out property <bool> thumb-file;
+    in-out property <bool> embed-thumb: true;
+    in-out property <bool> meta: true;
+    in-out property <bool> chapters: true;
+    in-out property <bool> split-chapters;
+    in-out property <bool> whole-list;
+    in-out property <string> limit;
+    in property <[string]> then-opts;
+    in-out property <int> then;
+    in property <string> dir;
+    in property <string> engine;
+    in property <[JobItem]> jobs;
+    callback analyze();
+    callback download();
+    callback paste();
+    callback import-list();
+    callback update-engine();
+    callback act(string, int);
+}
+
+export component DownloadScreen inherits VerticalLayout {
+    property <bool> creator: App.mode >= 1;
+    spacing: 12px;
+    Head {
+        title: "Downloader";
+        sub: "Save media you own or have permission to download. DRM-protected and paywalled content isn't supported.";
+        Pill { y: (parent.height - self.height) / 2; text: Dl.engine == "" ? "YT-DLP MISSING" : "YT-DLP " + Dl.engine; kind: Dl.engine == "" ? "err" : "ok"; }
+        Btn { y: (parent.height - self.height) / 2; text: "Update engine"; small: true; kind: "ghost"; icon: Ic.retry; clicked => { Dl.update-engine(); } }
+    }
+    Panel {
+        height: url-l.preferred-height;
+        url-l := VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                Area {
+                    text <=> Dl.url;
+                    placeholder: "Paste a link. Paste several (one per line) to queue them together.";
+                    height: Dl.links > 1 ? 96px : 34px;
+
+                    horizontal-stretch: 1;
+                }
+                VerticalLayout {
+                    spacing: 6px;
+                    horizontal-stretch: 0;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        IconBtn { icon: Ic.paste; tip: "Paste"; size: 32px; clicked => { Dl.paste(); } }
+                        Btn { text: Dl.busy ? "Analyzing…" : "Analyze"; icon: Ic.search; enabled: !Dl.busy && Dl.url != ""; clicked => { Dl.analyze(); } }
+                    }
+                    if Dl.links > 1: Btn { text: "Queue " + Dl.links + " links"; kind: "primary"; icon: Ic.download; clicked => { Dl.download(); } }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Btn { text: "Import list…"; small: true; kind: "ghost"; icon: Ic.doc; clicked => { Dl.import-list(); } }
+                if App.clip-url != "": Chip { text: "Use copied link"; icon: Ic.paste; on: true; clicked => { App.use-clip(); } }
+                Rectangle { horizontal-stretch: 1; }
+                if Dl.busy: Meter { busy: true; width: 120px; y: (parent.height - self.height) / 2; }
+            }
+            if Dl.err != "": Banner { text: Dl.err; kind: "err"; }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Col {
+            horizontal-stretch: 3;
+            if Dl.has-info: Card {
+                HorizontalLayout {
+                    spacing: 14px;
+                    Rectangle {
+                        width: 192px;
+                        height: 108px;
+                        border-radius: 8px;
+                        background: Theme.canvas;
+                        clip: true;
+                        if Dl.has-thumb: Image { width: parent.width; height: parent.height; source: Dl.thumb; image-fit: cover; }
+                        if !Dl.has-thumb: Icon { d: Ic.video; size: 24px; c: Theme.t2; }
+                    }
+                    VerticalLayout {
+                        spacing: 4px;
+                        alignment: start;
+                        Text { text: Dl.title; color: Theme.t0; font-size: 15px; font-weight: 600; wrap: word-wrap; font-family: Theme.font; }
+                        Dim { text: Dl.author; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            if Dl.site != "": Pill { text: Dl.site.to-uppercase(); kind: "off"; }
+                            if Dl.dur != "": Pill { text: Dl.dur; kind: "off"; }
+                            if Dl.playlist: Pill { text: "PLAYLIST · " + Dl.count; kind: "acc"; }
+                            if Dl.live: Pill { text: "LIVE"; kind: "warn"; }
+                        }
+                    }
+                }
+            }
+            if Dl.has-info: Card {
+                title: "WHAT TO SAVE";
+                Seg { model: ["Video", "Audio only"]; index <=> Dl.kind; }
+                if Dl.kind == 0: VerticalLayout {
+                    spacing: 4px;
+                    for o[i] in Dl.qualities: Rectangle {
+                        height: 38px;
+                        border-radius: 7px;
+                        background: i == Dl.q ? Theme.acc-soft : qa.has-hover ? Theme.hover : transparent;
+                        border-width: i == Dl.q ? 1px : 0px;
+                        border-color: Theme.acc.with-alpha(0.5);
+                        qa := TouchArea { mouse-cursor: pointer; clicked => { Dl.q = i; } }
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 10px;
+                            Rectangle {
+                                width: 14px;
+                                height: 14px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 7px;
+                                border-width: 1.5px;
+                                border-color: i == Dl.q ? Theme.acc : Theme.t2;
+                                Rectangle { width: 6px; height: 6px; border-radius: 3px; background: Theme.acc; visible: i == Dl.q; }
+                            }
+                            T { text: o.label; font-weight: 600; width: 110px; }
+                            Dim { text: o.sub; horizontal-stretch: 1; font-size: 12px; }
+                            Num { text: o.size; }
+                        }
+                    }
+                    Row { label: "Container"; Select { model: ["MP4 (most compatible)", "MKV", "WebM"]; index <=> Dl.vfmt; } }
+                }
+                if Dl.kind == 1: VerticalLayout {
+                    spacing: 8px;
+                    Row { label: "Format"; Select { model: ["MP3", "M4A", "AAC", "Opus", "FLAC", "WAV", "Original (no conversion)"]; index <=> Dl.afmt; } }
+                    if Dl.afmt < 4: Row { label: "Quality"; Select { model: ["Best available", "128 kbps", "160 kbps", "192 kbps", "256 kbps", "320 kbps"]; index <=> Dl.akbps; } }
+                }
+            }
+            if Dl.has-info && root.creator: Card {
+                title: "OPTIONS";
+                Toggle { text: "Subtitles"; sub: "Download available subtitle tracks as SRT"; on <=> Dl.subs; }
+                Toggle { text: "Automatic captions"; sub: "Machine-generated captions where the site offers them"; on <=> Dl.auto-subs; }
+                if Dl.subs || Dl.auto-subs: Row { label: "Languages"; hint: "Codes like en, es, ja, or all"; Field { text <=> Dl.langs; } }
+                Toggle { text: "Embed thumbnail"; on <=> Dl.embed-thumb; }
+                Toggle { text: "Save thumbnail file"; on <=> Dl.thumb-file; }
+                Toggle { text: "Embed metadata"; sub: "Title, uploader, date, description"; on <=> Dl.meta; }
+                Toggle { text: "Keep chapters"; on <=> Dl.chapters; }
+                Toggle { text: "Split by chapters"; sub: "One file per chapter"; on <=> Dl.split-chapters; }
+                if Dl.playlist: Toggle { text: "Download the whole playlist"; sub: "Only download playlists you're allowed to save"; on <=> Dl.whole-list; }
+                Row { label: "Speed limit"; hint: "e.g. 5M or 500K, empty for no limit"; Field { text <=> Dl.limit; placeholder: "No limit"; } }
+                Row { label: "Then convert"; hint: "Optional, runs after the download"; Select { model: Dl.then-opts; index <=> Dl.then; } }
+            }
+            if !Dl.has-info: Card {
+                title: "HOW IT WORKS";
+                Dim { text: "1  Paste a link and press Analyze.\n2  Pick video or audio, then a quality that actually exists for that source.\n3  Choose a folder and download. Files are checked before they're reported as saved."; }
+                Dim { text: "Works with YouTube, Shorts, Vimeo, SoundCloud, Twitch, Reddit, X, TikTok, direct media links and many other sites the yt-dlp engine supports. Site support changes over time; keep the engine updated."; font-size: 11.5px; }
+            }
+        }
+        Panel {
+            horizontal-stretch: 2;
+            min-width: 280px;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 6px;
+                Cap { text: "DOWNLOADS"; }
+                if Dl.jobs.length == 0: Dim { text: "Nothing downloading."; font-size: 12px; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout { spacing: 2px; for j in Dl.jobs: JobRow { j: j; act(a, id) => { Dl.act(a, id); } } }
+                }
+            }
+        }
+    }
+    Rectangle {
+        height: 52px;
+        background: Theme.card;
+        border-radius: Theme.r-card;
+        border-width: 1px;
+        border-color: Theme.hair;
+        HorizontalLayout {
+            padding: 10px;
+            padding-left: 14px;
+            spacing: 10px;
+            Dest { dir: Dl.dir; key: "download"; horizontal-stretch: 1; }
+            Btn { kind: "primary"; icon: Ic.download; text: "Download"; enabled: Dl.has-info && !Dl.busy; clicked => { Dl.download(); } }
+        }
+    }
+}

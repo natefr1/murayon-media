@@ -1,0 +1,320 @@
+// Batch processing, queue, history and presets.
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Num, Btn, IconBtn, Pill, Card, Field, Area, Select, Seg, Toggle, Row, Banner, Chip, Stat, Dot, Meter } from "../components/controls.slint";
+import { App, FileItem, JobItem, PresetItem, KV } from "../components/types.slint";
+import { Head, Files, Drop, Dest, JobRow, Panel, Col } from "../components/parts.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct Watch {
+    folder: string,
+    preset: string,
+    out: string,
+    on: bool,
+}
+
+export global Bt {
+    in property <[FileItem]> files;
+    in-out property <bool> recursive: true;
+    in-out property <int> kind;
+    in property <[string]> presets;
+    in-out property <int> preset;
+    in property <[Watch]> watches;
+    in-out property <int> watch-preset;
+    in property <string> dir;
+    in-out property <bool> beside;
+    in property <string> summary;
+    callback import();
+    callback queue-all();
+    callback set-preset(int, int);
+    callback watch-add();
+    callback watch-remove(int);
+    callback watch-toggle(int, bool);
+}
+
+export global Q {
+    in property <[JobItem]> jobs;
+    in property <bool> held;
+    in-out property <string> conc: "2";
+    in property <string> cpu;
+    in property <string> gpu;
+    in property <string> ram;
+    in property <string> disk;
+    in property <string> speed;
+    in property <string> engine;
+    in property <float> cpu-pct;
+    in property <float> ram-pct;
+    in property <float> gpu-pct;
+    callback act(string, int);
+    callback hold(bool);
+    callback clear-done();
+    callback set-conc(string);
+}
+
+export global Hist {
+    in property <[JobItem]> items;
+    in-out property <string> q;
+    in property <string> stats;
+    callback search(string);
+    callback act(string, int);
+    callback clear();
+    callback export();
+}
+
+export global Pre {
+    in property <[PresetItem]> items;
+    in property <[string]> groups;
+    in-out property <int> group;
+    in-out property <int> sel: -1;
+    in-out property <string> json;
+    in property <string> err;
+    in property <bool> editable;
+    callback select(int);
+    callback fav(int, bool);
+    callback dup(int);
+    callback del(int);
+    callback save();
+    callback use(int);
+    callback import();
+    callback export-all();
+    callback export-one(int);
+    callback update();
+}
+
+export component BatchScreen inherits VerticalLayout {
+    spacing: 12px;
+    Head {
+        title: "Batch Processing";
+        sub: "Import folders of mixed media, set a preset per file or for all, and queue everything at once.";
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Panel {
+            horizontal-stretch: 3;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Btn { text: "Import folder"; icon: Ic.folder; small: true; clicked => { Bt.import(); } }
+                    Btn { text: "Add files"; icon: Ic.plus; small: true; kind: "ghost"; clicked => { App.pick("batch"); } }
+                    Toggle { text: "Include subfolders"; on <=> Bt.recursive; }
+                    Select { model: ["All media", "Video only", "Audio only", "Images only"]; index <=> Bt.kind; width: 130px; }
+                    Rectangle { horizontal-stretch: 1; }
+                    if Bt.files.length > 0: Btn { text: "Clear"; icon: Ic.trash; small: true; kind: "ghost"; clicked => { App.clear-files("batch"); } }
+                }
+                if Bt.files.length == 0: Drop { vertical-stretch: 1; tool: "batch"; title: "Drop files or folders"; sub: "Mixed formats are fine: each file gets a suitable preset."; }
+                if Bt.files.length > 0: Dim { text: Bt.summary; font-size: 11.5px; }
+                if Bt.files.length > 0: ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: 2px;
+                        for f[i] in Bt.files: Rectangle {
+                            height: 40px;
+                            border-radius: 7px;
+                            background: ra.has-hover ? Theme.hover : transparent;
+                            ra := TouchArea {}
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 4px;
+                                spacing: 10px;
+                                Icon { y: (parent.height - self.height) / 2; d: f.kind == "audio" ? Ic.audio : f.kind == "image" ? Ic.image : Ic.video; size: 15px; c: Theme.t2; }
+                                VerticalLayout { alignment: center; horizontal-stretch: 1; T { text: f.name; overflow: elide; } }
+                                Num { text: f.size; }
+                                Select { y: (parent.height - self.height) / 2; height: 28px; model: Bt.presets; index: f.preset; width: 210px; selected(p) => { Bt.set-preset(i, p); } }
+                                IconBtn { y: (parent.height - self.height) / 2; icon: Ic.x; tip: "Remove"; size: 26px; clicked => { App.remove-file("batch", i); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 10px;
+            horizontal-stretch: 2;
+            min-width: 320px;
+            Card {
+                title: "APPLY TO ALL";
+                Row { label: "Preset"; label-w: 80px; Select { model: Bt.presets; index <=> Bt.preset; selected(p) => { Bt.set-preset(-1, p); } } }
+                Dest { dir: Bt.dir; key: "batch"; beside: Bt.beside; }
+                Toggle { text: "Save beside originals"; on <=> Bt.beside; }
+                Btn { kind: "primary"; icon: Ic.play; text: "Queue " + Bt.files.length + " files"; enabled: Bt.files.length > 0; clicked => { Bt.queue-all(); } }
+            }
+            Card {
+                title: "WATCH FOLDERS";
+                vertical-stretch: 1;
+                Dim { text: "New files dropped into a watched folder are converted automatically with its preset while the app is open."; font-size: 11.5px; }
+                for w[i] in Bt.watches: HorizontalLayout {
+                    spacing: 8px;
+                    Toggle { on: w.on; toggled(v) => { Bt.watch-toggle(i, v); } }
+                    VerticalLayout { horizontal-stretch: 1; Text { text: w.folder; color: Theme.t0; font-size: 12px; overflow: elide; } Text { text: w.preset + " → " + w.out; color: Theme.t2; font-size: 11px; overflow: elide; } }
+                    IconBtn { y: (parent.height - self.height) / 2; icon: Ic.x; tip: "Stop watching"; clicked => { Bt.watch-remove(i); } }
+                }
+                HorizontalLayout { spacing: 6px; Select { model: Bt.presets; index <=> Bt.watch-preset; } Btn { text: "Watch a folder…"; small: true; icon: Ic.plus; clicked => { Bt.watch-add(); } } }
+            }
+        }
+    }
+}
+
+component Gauge inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <float> pct: -1;
+    spacing: 5px;
+    HorizontalLayout { Cap { text: root.label; horizontal-stretch: 1; } Num { text: root.value; color: Theme.t0; } }
+    if root.pct >= 0: Meter { pct: root.pct; c: root.pct > 85 ? Theme.warn : Theme.acc; }
+}
+
+export component QueueScreen inherits VerticalLayout {
+    spacing: 12px;
+    Head {
+        title: "Queue";
+        sub: "Persistent: unfinished jobs resume after a restart. Encodes run at background priority.";
+        HorizontalLayout {
+            y: (parent.height - self.height) / 2;
+            spacing: 8px;
+            Text { text: "Run at once"; color: Theme.t1; font-size: 12px; vertical-alignment: center; }
+            Select { model: ["1", "2", "3", "4", "6", "8"]; width: 64px; index: Q.conc == "1" ? 0 : Q.conc == "2" ? 1 : Q.conc == "3" ? 2 : Q.conc == "4" ? 3 : Q.conc == "6" ? 4 : 5; selected(i) => { Q.set-conc(i == 0 ? "1" : i == 1 ? "2" : i == 2 ? "3" : i == 3 ? "4" : i == 4 ? "6" : "8"); } }
+            Btn { text: Q.held ? "Resume queue" : "Pause queue"; icon: Q.held ? Ic.play : Ic.pause; small: true; clicked => { Q.hold(!Q.held); } }
+            Btn { text: "Clear finished"; icon: Ic.trash; small: true; kind: "ghost"; clicked => { Q.clear-done(); } }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Panel {
+            horizontal-stretch: 3;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 4px;
+                if Q.jobs.length == 0: VerticalLayout {
+                    alignment: center;
+                    vertical-stretch: 1;
+                    spacing: 6px;
+                    HorizontalLayout { alignment: center; Icon { d: Ic.queue; size: 28px; c: Theme.t2; } }
+                    Text { text: "The queue is empty"; color: Theme.t1; font-size: Theme.fs2; horizontal-alignment: center; }
+                    Text { text: "Conversions and downloads you start appear here."; color: Theme.t2; font-size: 12px; horizontal-alignment: center; }
+                }
+                if Q.jobs.length > 0: ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout { spacing: 2px; for j in Q.jobs: JobRow { j: j; act(a, id) => { Q.act(a, id); } } }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 10px;
+            width: 280px;
+            Card {
+                title: "PERFORMANCE";
+                Gauge { label: "CPU"; value: Q.cpu; pct: Q.cpu-pct; }
+                Gauge { label: "GPU"; value: Q.gpu; pct: Q.gpu-pct; }
+                Gauge { label: "MEMORY"; value: Q.ram; pct: Q.ram-pct; }
+                Gauge { label: "DISK WRITE"; value: Q.disk; }
+                Gauge { label: "ENCODING SPEED"; value: Q.speed; }
+                Gauge { label: "ACTIVE ENGINE"; value: Q.engine; }
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+    }
+}
+
+export component HistoryScreen inherits VerticalLayout {
+    spacing: 12px;
+    Head {
+        title: "History";
+        sub: "Kept only on this computer. Turn it off or set automatic deletion in Settings › Privacy.";
+        HorizontalLayout {
+            y: (parent.height - self.height) / 2;
+            spacing: 8px;
+            Field { text <=> Hist.q; placeholder: "Search"; width: 220px; edited(v) => { Hist.search(v); } }
+            Btn { text: "Export CSV"; small: true; kind: "ghost"; icon: Ic.doc; clicked => { Hist.export(); } }
+            Btn { text: "Clear all"; small: true; kind: "danger"; icon: Ic.trash; clicked => { Hist.clear(); } }
+        }
+    }
+    Panel {
+        vertical-stretch: 1;
+        VerticalLayout {
+            padding: 10px;
+            spacing: 6px;
+            if Hist.stats != "": Dim { text: Hist.stats; font-size: 11.5px; x: 6px; }
+            if Hist.items.length == 0: Dim { text: "No finished jobs yet."; font-size: 12px; }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout { spacing: 2px; for j in Hist.items: JobRow { j: j; act(a, id) => { Hist.act(a, id); } } }
+            }
+        }
+    }
+}
+
+export component PresetsScreen inherits VerticalLayout {
+    spacing: 12px;
+    Head {
+        title: "Presets";
+        sub: "Versioned JSON you can edit, share and update. Built-ins can be updated independently of the app.";
+        HorizontalLayout {
+            y: (parent.height - self.height) / 2;
+            spacing: 8px;
+            Btn { text: "Import"; small: true; icon: Ic.plus; clicked => { Pre.import(); } }
+            Btn { text: "Export all"; small: true; kind: "ghost"; icon: Ic.download; clicked => { Pre.export-all(); } }
+            Btn { text: "Update built-ins"; small: true; kind: "ghost"; icon: Ic.retry; clicked => { Pre.update(); } }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Panel {
+            horizontal-stretch: 2;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                Seg { model: Pre.groups; index <=> Pre.group; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: 2px;
+                        for p[i] in Pre.items: Rectangle {
+                            height: 50px;
+                            border-radius: 8px;
+                            background: i == Pre.sel ? Theme.acc-soft : pa.has-hover ? Theme.hover : transparent;
+                            pa := TouchArea { clicked => { Pre.select(i); } double-clicked => { Pre.use(i); } }
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 6px;
+                                spacing: 10px;
+                                IconBtn { y: (parent.height - self.height) / 2; icon: Ic.star; tip: p.fav ? "Unfavorite" : "Favorite"; active: p.fav; clicked => { Pre.fav(i, !p.fav); } }
+                                VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    spacing: 1px;
+                                    HorizontalLayout { spacing: 6px; T { text: p.name; font-weight: 600; } if !p.builtin: Pill { text: "YOURS"; kind: "acc"; } }
+                                    Text { text: p.note; color: Theme.t2; font-size: 11.5px; overflow: elide; font-family: Theme.font; }
+                                }
+                                Pill { y: (parent.height - self.height) / 2; text: p.kind.to-uppercase(); kind: "off"; }
+                                Btn { y: (parent.height - self.height) / 2; text: "Use"; small: true; clicked => { Pre.use(i); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 2;
+            spacing: 10px;
+            if Pre.sel < 0: Card { Dim { text: "Select a preset to see and edit its definition. Double-click to use it."; } }
+            if Pre.sel >= 0: Card {
+                title: Pre.editable ? "DEFINITION" : "DEFINITION (BUILT-IN, DUPLICATE TO EDIT)";
+                vertical-stretch: 1;
+                Area { text <=> Pre.json; mono: true; read-only: !Pre.editable; vertical-stretch: 1; }
+                if Pre.err != "": Banner { kind: "err"; text: Pre.err; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Btn { text: "Duplicate"; small: true; icon: Ic.copy; clicked => { Pre.dup(Pre.sel); } }
+                    Btn { text: "Export"; small: true; kind: "ghost"; icon: Ic.download; clicked => { Pre.export-one(Pre.sel); } }
+                    if Pre.editable: Btn { text: "Delete"; small: true; kind: "danger"; icon: Ic.trash; clicked => { Pre.del(Pre.sel); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    if Pre.editable: Btn { text: "Save"; small: true; kind: "primary"; icon: Ic.check; clicked => { Pre.save(); } }
+                }
+            }
+        }
+    }
+}

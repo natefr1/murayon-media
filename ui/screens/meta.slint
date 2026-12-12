@@ -1,0 +1,126 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Num, Btn, IconBtn, Pill, Card, Field, Area, Select, Seg, Toggle, Row, Banner, Divider } from "../components/controls.slint";
+import { App, KV } from "../components/types.slint";
+import { Head, Drop, Panel, Col } from "../components/parts.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export global Md {
+    in property <bool> has-file;
+    in property <string> name;
+    in property <[KV]> info;
+    in property <[KV]> streams;
+    in property <[KV]> chapters;
+    in property <image> art;
+    in property <bool> has-art;
+    in property <bool> taggable;
+    in-out property <string> title;
+    in-out property <string> artist;
+    in-out property <string> album;
+    in-out property <string> album-artist;
+    in-out property <string> year;
+    in-out property <string> genre;
+    in-out property <string> composer;
+    in-out property <string> copyright;
+    in-out property <string> comment;
+    in-out property <string> track;
+    in-out property <string> disc;
+    in-out property <string> desc;
+    in-out property <string> new-art;
+    in-out property <bool> drop-art;
+    in-out property <bool> privacy;
+    in-out property <bool> replace;
+    callback open();
+    callback pick-art();
+    callback save();
+}
+
+component KVList inherits VerticalLayout {
+    in property <[KV]> rows;
+    spacing: 0px;
+    for r in rows: HorizontalLayout {
+        spacing: 12px;
+        min-height: 24px;
+        Text { text: r.k; color: Theme.t2; font-size: 12px; width: 140px; vertical-alignment: center; font-family: Theme.font; }
+        Text { text: r.v; color: Theme.t0; font-size: 12px; wrap: word-wrap; vertical-alignment: center; font-family: Theme.font; horizontal-stretch: 1; }
+    }
+}
+
+export component MetaScreen inherits VerticalLayout {
+    spacing: 12px;
+    Head {
+        title: "Metadata";
+        sub: "Inspect everything in a file and edit its tags. Edits are saved to a copy unless you choose otherwise.";
+        if Md.has-file: Btn { y: (parent.height - self.height) / 2; text: "Open another"; icon: Ic.folder; kind: "ghost"; clicked => { Md.open(); } }
+    }
+    if !Md.has-file: Drop { vertical-stretch: 1; big: true; tool: "meta"; folder: false; title: "Open a media file to inspect"; sub: "Video, audio or image"; }
+    if Md.has-file: HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Col {
+            horizontal-stretch: 1;
+            Card { title: "FILE"; KVList { rows: Md.info; } }
+            if Md.streams.length > 0: Card { title: "STREAMS"; KVList { rows: Md.streams; } }
+            if Md.chapters.length > 0: Card { title: "CHAPTERS"; KVList { rows: Md.chapters; } }
+        }
+        VerticalLayout {
+            spacing: 10px;
+            horizontal-stretch: 1;
+            Col {
+                vertical-stretch: 1;
+                Card {
+                    title: "TAGS";
+                    if !Md.taggable: Dim { text: "This format stores few or no editable tags. Privacy mode can still strip what's there."; font-size: 11.5px; }
+                    Row { label: "Title"; label-w: 110px; Field { text <=> Md.title; } }
+                    Row { label: "Artist"; label-w: 110px; Field { text <=> Md.artist; } }
+                    Row { label: "Album"; label-w: 110px; Field { text <=> Md.album; } }
+                    Row { label: "Album artist"; label-w: 110px; Field { text <=> Md.album-artist; } }
+                    Row { label: "Year · genre"; label-w: 110px; Field { text <=> Md.year; placeholder: "Year"; } Field { text <=> Md.genre; placeholder: "Genre"; } }
+                    Row { label: "Composer"; label-w: 110px; Field { text <=> Md.composer; } }
+                    Row { label: "Track · disc"; label-w: 110px; Field { text <=> Md.track; placeholder: "1/12"; } Field { text <=> Md.disc; placeholder: "1/1"; } }
+                    Row { label: "Copyright"; label-w: 110px; Field { text <=> Md.copyright; } }
+                    Row { label: "Comment"; label-w: 110px; Field { text <=> Md.comment; } }
+                    Row { label: "Description"; label-w: 110px; Area { text <=> Md.desc; height: 64px; } }
+                }
+                Card {
+                    title: "COVER ART";
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Rectangle {
+                            width: 84px;
+                            height: 84px;
+                            border-radius: 8px;
+                            background: Theme.canvas;
+                            clip: true;
+                            if Md.has-art && !Md.drop-art: Image { width: parent.width; height: parent.height; source: Md.art; image-fit: cover; }
+                            if !Md.has-art || Md.drop-art: Icon { d: Ic.image; size: 22px; c: Theme.t2; }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            alignment: center;
+                            HorizontalLayout { spacing: 6px; Field { text <=> Md.new-art; placeholder: "New image"; } Btn { text: "Browse"; small: true; clicked => { Md.pick-art(); } } }
+                            Toggle { text: "Remove artwork"; on <=> Md.drop-art; }
+                        }
+                    }
+                }
+                Card {
+                    title: "PRIVACY";
+                    Toggle { text: "Privacy mode"; sub: "Remove all identifying metadata: GPS, camera, device, dates, encoder and tags"; on <=> Md.privacy; }
+                }
+            }
+            Rectangle {
+                height: 52px;
+                background: Theme.card;
+                border-radius: Theme.r-card;
+                border-width: 1px;
+                border-color: Theme.hair;
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 14px;
+                    spacing: 10px;
+                    Toggle { text: "Replace the original file"; sub: "Asks first. Off saves a copy."; on <=> Md.replace; horizontal-stretch: 1; }
+                    Btn { kind: "primary"; icon: Ic.check; text: "Save"; clicked => { Md.save(); } }
+                }
+            }
+        }
+    }
+}

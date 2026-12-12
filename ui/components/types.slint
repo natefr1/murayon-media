@@ -1,0 +1,113 @@
+export struct FileItem {
+    path: string,
+    name: string,
+    info: string,
+    size: string,
+    thumb: image,
+    has-thumb: bool,
+    kind: string,
+    err: string,
+    sel: bool,
+    preset: int,
+}
+
+export struct JobItem {
+    id: int,
+    title: string,
+    tool: string,
+    state: string,
+    pct: float,
+    stage: string,
+    speed: string,
+    eta: string,
+    out: string,
+    info: string,
+    err: string,
+    notes: string,
+    hw: bool,
+    when: string,
+    sizes: string,
+    prio: int,
+}
+
+export struct NavItem {
+    id: string,
+    label: string,
+    icon: string,
+    badge: string,
+}
+
+export struct PresetItem {
+    id: string,
+    name: string,
+    group: string,
+    kind: string,
+    note: string,
+    fav: bool,
+    builtin: bool,
+}
+
+export struct KV {
+    k: string,
+    v: string,
+}
+
+export struct Opt {
+    label: string,
+    sub: string,
+    size: string,
+    val: string,
+    on: bool,
+}
+
+export struct Est {
+    size: string,
+    time: string,
+    dims: string,
+    audio: string,
+    ratio: string,
+    speed: string,
+    grade: string,
+    grade-kind: string,
+    remux: bool,
+    firm: bool,
+    notes: string,
+    err: string,
+    args: string,
+    src-size: string,
+}
+
+export global App {
+    in-out property <string> page: "home";
+    in property <[NavItem]> nav;
+    in-out property <bool> collapsed;
+    // 0 Simple, 1 Creator, 2 Advanced
+    in-out property <int> mode: 1;
+    in property <string> toast;
+    in property <string> toast-kind: "acc";
+    in property <bool> dropping;
+    in property <float> total-pct;
+    in property <int> running;
+    in property <int> waiting;
+    in property <string> version;
+    in property <string> clip-url;
+    in-out property <string> confirm-text;
+    in-out property <string> confirm-ok: "Continue";
+    in-out property <string> confirm-tag;
+    callback nav-to(string);
+    callback pick(string);
+    callback pick-folder(string);
+    callback remove-file(string, int);
+    callback clear-files(string);
+    callback select-file(string, int);
+    callback open-path(string);
+    callback reveal(string);
+    callback copy-path(string);
+    callback drag-out(string);
+    callback choose-dir(string);
+    callback dismiss-toast();
+    callback set-mode(int);
+    callback use-clip();
+    callback confirm(string, bool);
+    callback key(string);
+}

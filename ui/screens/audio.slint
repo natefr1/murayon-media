@@ -1,0 +1,157 @@
+import { Theme, Ic } from "../themes/theme.slint";
+import { Icon, Cap, T, Dim, Btn, IconBtn, Pill, Card, Field, Select, Seg, Toggle, Slide, Row, Banner, Chip } from "../components/controls.slint";
+import { App, FileItem, Est, Opt } from "../components/types.slint";
+import { Head, Files, Dest, EstCard, Col } from "../components/parts.slint";
+
+export global Aud {
+    in property <[FileItem]> files;
+    in property <int> cur;
+    in-out property <int> tool;
+    in property <[string]> fmts;
+    in-out property <int> fmt;
+    in property <[string]> presets;
+    in-out property <int> preset;
+    in-out property <int> kbps;
+    in-out property <int> rate;
+    in-out property <int> depth;
+    in-out property <int> ch;
+    in-out property <bool> norm;
+    in-out property <string> lufs: "-14";
+    in-out property <float> gain;
+    in-out property <string> fade-in;
+    in-out property <string> fade-out;
+    in-out property <bool> silence;
+    in-out property <string> start;
+    in-out property <string> end;
+    in-out property <bool> strip;
+    in-out property <string> art;
+    in-out property <string> split-at;
+    in property <[Opt]> tracks;
+    in property <image> wave;
+    in property <bool> has-wave;
+    in property <bool> playing;
+    in property <string> dur;
+    in property <string> dir;
+    in-out property <bool> beside;
+    in property <Est> est;
+    in property <bool> lossy-src;
+    in property <bool> lossless-out;
+    callback convert();
+    callback merge();
+    callback split();
+    callback extract(int);
+    callback pick-art();
+    callback play();
+    callback stop();
+    callback apply-preset(int);
+}
+
+export component AudioScreen inherits VerticalLayout {
+    property <bool> creator: App.mode >= 1;
+    property <bool> adv: App.mode >= 2;
+    spacing: 12px;
+    Head {
+        title: "Audio";
+        sub: "Convert, extract from video, clean up, merge and split audio.";
+        Seg { y: (parent.height - self.height) / 2; model: ["Convert", "Merge", "Split", "Extract tracks"]; index <=> Aud.tool; }
+        Seg { y: (parent.height - self.height) / 2; model: ["Simple", "Creator", "Advanced"]; index: App.mode; selected(i) => { App.set-mode(i); } }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        VerticalLayout {
+            width: 38%;
+            spacing: 10px;
+            Files {
+                vertical-stretch: 1;
+                files: Aud.files;
+                current: Aud.cur;
+                tool: "audio";
+                hint: Aud.tool == 1 ? "Drop the files to join, in order" : "Drop audio or video files";
+                sub: "MP3, WAV, FLAC, AAC, M4A, OGG, Opus, WMA, AIFF, ALAC, AC3, E-AC3, AMR, or any video";
+            }
+            if Aud.files.length > 0: Rectangle {
+                height: 96px;
+                background: Theme.card;
+                border-radius: Theme.r-card;
+                border-width: 1px;
+                border-color: Theme.hair;
+                clip: true;
+                if Aud.has-wave: Image { x: 8px; y: 8px; width: parent.width - 16px; height: parent.height - 16px - 28px; source: Aud.wave; image-fit: fill; colorize: Theme.acc; }
+                HorizontalLayout {
+                    y: parent.height - 34px;
+                    height: 30px;
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 6px;
+                    Btn { icon: Aud.playing ? Ic.stop : Ic.play; text: Aud.playing ? "Stop" : "Preview"; small: true; clicked => { if Aud.playing { Aud.stop(); } else { Aud.play(); } } }
+                    Dim { text: Aud.dur; font-size: 11.5px; horizontal-stretch: 1; }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 10px;
+            Col {
+                vertical-stretch: 1;
+                Card {
+                    title: "OUTPUT";
+                    if Aud.tool != 3: Row { label: "Format"; Select { model: Aud.fmts; index <=> Aud.fmt; } }
+                    if root.creator && Aud.tool == 0: Row { label: "Preset"; Select { model: Aud.presets; index <=> Aud.preset; selected(i) => { Aud.apply-preset(i); } } }
+                    if Aud.tool != 3: Row { label: "Bitrate"; hint: "Ignored for lossless formats"; Select { model: ["Auto", "32 kbps", "64 kbps", "96 kbps", "128 kbps", "160 kbps", "192 kbps", "256 kbps", "320 kbps"]; index <=> Aud.kbps; } }
+                    if root.creator && Aud.tool == 0: Row { label: "Sample rate"; Select { model: ["Original", "8 kHz", "16 kHz", "22.05 kHz", "32 kHz", "44.1 kHz", "48 kHz", "88.2 kHz", "96 kHz", "176.4 kHz", "192 kHz"]; index <=> Aud.rate; } }
+                    if root.creator && Aud.tool == 0: Row { label: "Bit depth"; hint: "WAV, FLAC, ALAC, AIFF"; Select { model: ["Original", "16-bit", "24-bit", "32-bit"]; index <=> Aud.depth; } }
+                    if root.creator && Aud.tool == 0: Row { label: "Channels"; Select { model: ["Original", "Mono", "Stereo", "5.1"]; index <=> Aud.ch; } }
+                    if Aud.lossy-src && Aud.lossless-out: Banner {
+                        kind: "warn";
+                        text: "Converting lossy audio to a lossless format keeps it exactly as it is now. It can't restore quality that was already lost, and files get much larger.";
+                    }
+                }
+                if Aud.tool == 0 && root.creator: Card {
+                    title: "PROCESSING";
+                    Row { label: "Loudness"; Toggle { text: "Normalize (EBU R128)"; on <=> Aud.norm; } if Aud.norm: Field { text <=> Aud.lufs; suffix: "LUFS"; numeric: true; width: 100px; } }
+                    Row { label: "Volume"; Slide { min: -20; max: 20; step: 0.5; value <=> Aud.gain; horizontal-stretch: 1; } T { text: (Aud.gain > 0 ? "+" : "") + Aud.gain + " dB"; width: 70px; color: Theme.t1; } }
+                    Row { label: "Fades"; Field { text <=> Aud.fade-in; placeholder: "Fade in"; suffix: "s"; numeric: true; } Field { text <=> Aud.fade-out; placeholder: "Fade out"; suffix: "s"; numeric: true; } }
+                    Row { label: "Silence"; Toggle { text: "Remove silent gaps"; on <=> Aud.silence; } }
+                    Row { label: "Trim"; hint: "Seconds or m:ss"; Field { text <=> Aud.start; placeholder: "Start"; } Field { text <=> Aud.end; placeholder: "End"; } }
+                }
+                if Aud.tool == 0 && root.creator: Card {
+                    title: "TAGS";
+                    Row { label: "Metadata"; Toggle { text: "Remove metadata"; on <=> Aud.strip; } }
+                    Row { label: "Album artwork"; hint: "MP3, M4A, ALAC and FLAC"; Field { text <=> Aud.art; placeholder: "Keep existing"; } Btn { text: "Browse"; small: true; clicked => { Aud.pick-art(); } } }
+                }
+                if Aud.tool == 2: Card {
+                    title: "SPLIT";
+                    Row { label: "Split at"; hint: "Times like 1:30, 3:45, 600"; Field { text <=> Aud.split-at; placeholder: "1:30, 3:00"; } }
+                    Dim { text: "Splits without re-encoding, so the cuts land on the nearest audio frame."; font-size: 11.5px; }
+                }
+                if Aud.tool == 3: Card {
+                    title: "TRACKS IN THE SELECTED FILE";
+                    if Aud.tracks.length == 0: Dim { text: "Select a file to list its audio tracks."; }
+                    for t[i] in Aud.tracks: HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout { horizontal-stretch: 1; T { text: t.label; } Dim { text: t.sub; font-size: 11.5px; } }
+                        Btn { text: "Extract"; small: true; icon: Ic.download; clicked => { Aud.extract(i); } }
+                    }
+                }
+                if Aud.tool == 0: EstCard { e: Aud.est; show-args: root.adv; }
+            }
+            Rectangle {
+                height: 52px;
+                background: Theme.card;
+                border-radius: Theme.r-card;
+                border-width: 1px;
+                border-color: Theme.hair;
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 14px;
+                    spacing: 10px;
+                    Dest { dir: Aud.dir; key: "audio"; beside: Aud.beside; horizontal-stretch: 1; }
+                    Toggle { text: "Beside original"; on <=> Aud.beside; }
+                    if Aud.tool == 0: Btn { kind: "primary"; icon: Ic.play; text: Aud.files.length > 1 ? "Convert " + Aud.files.length + " files" : "Convert"; enabled: Aud.files.length > 0; clicked => { Aud.convert(); } }
+                    if Aud.tool == 1: Btn { kind: "primary"; icon: Ic.layers; text: "Merge " + Aud.files.length + " files"; enabled: Aud.files.length > 1; clicked => { Aud.merge(); } }
+                    if Aud.tool == 2: Btn { kind: "primary"; icon: Ic.scissors; text: "Split"; enabled: Aud.files.length > 0 && Aud.split-at != ""; clicked => { Aud.split(); } }
+                }
+            }
+        }
+    }
+}

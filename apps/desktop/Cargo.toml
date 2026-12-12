@@ -1,0 +1,39 @@
+[package]
+name = "murayon-media"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MURAYON Media"
+
+[[bin]]
+name = "murayon-media"
+path = "src/main.rs"
+
+[dependencies]
+mm-core.workspace = true
+mm-engines.workspace = true
+mm-store.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "unstable-winit-030", "image-default-formats", "raw-window-handle-06"] }
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+directories = "6"
+image = { version = "0.25", default-features = false, features = ["png"] }
+env_logger = "0.11"
+arboard = { version = "3", default-features = false }
+opener = { version = "0.8", features = ["reveal"] }
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+notify-rust = "4"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm"] }
+raw-window-handle = "0.6"
+tray-icon = "0.21"
+drag = "2"
+
+[build-dependencies]
+slint-build = "1.19"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

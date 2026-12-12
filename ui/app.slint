@@ -1,0 +1,217 @@
+import { Theme, Ic } from "themes/theme.slint";
+import { Icon, Cap, T, Dim, Num, Btn, IconBtn, Pill, Meter, Mark } from "components/controls.slint";
+import { App, NavItem, FileItem, JobItem, PresetItem, KV, Opt, Est } from "components/types.slint";
+import { HomeScreen, Home } from "screens/home.slint";
+import { VideoScreen, Vid } from "screens/video.slint";
+import { AudioScreen, Aud } from "screens/audio.slint";
+import { DownloadScreen, Dl } from "screens/download.slint";
+import { ImagesScreen, Img } from "screens/images.slint";
+import { DocsScreen, Docs } from "screens/docs.slint";
+import { CompressScreen, Cmp } from "screens/compress.slint";
+import { EditorScreen, Ed } from "screens/editor.slint";
+import { MetaScreen, Md } from "screens/meta.slint";
+import { BatchScreen, QueueScreen, HistoryScreen, PresetsScreen, Bt, Q, Hist, Pre, Watch } from "screens/manage.slint";
+import { SettingsScreen, Set } from "screens/settings.slint";
+
+export { App, Theme, Ic, Home, Vid, Aud, Dl, Img, Docs, Cmp, Ed, Md, Bt, Q, Hist, Pre, Set, FileItem, JobItem, PresetItem, KV, Opt, Est, NavItem, Watch }
+
+component NavBtn {
+    in property <NavItem> n;
+    in property <bool> on;
+    in property <bool> slim;
+    height: 34px;
+    Rectangle {
+        border-radius: 8px;
+        background: root.on ? Theme.acc-soft : ta.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.quick; }
+    }
+    accessible-role: tab;
+    accessible-label: n.label;
+    accessible-item-selected: on;
+    accessible-action-default => { App.nav-to(n.id); }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { App.nav-to(root.n.id); } }
+    HorizontalLayout {
+        padding-left: slim ? (root.width - 18px) / 2 : 10px;
+        padding-right: 8px;
+        spacing: 11px;
+        Icon { y: (parent.height - self.height) / 2; d: root.n.icon; size: 18px; c: root.on ? Theme.acc : ta.has-hover ? Theme.t0 : Theme.t1; }
+        if !root.slim: Text { text: root.n.label; color: root.on ? Theme.t0 : Theme.t1; font-size: Theme.fs1; font-weight: root.on ? 600 : 400; vertical-alignment: center; horizontal-stretch: 1; font-family: Theme.font; }
+        if !root.slim && root.n.badge != "": Rectangle {
+            y: (parent.height - self.height) / 2;
+            height: 18px;
+            width: max(18px, bt.preferred-width + 10px);
+            border-radius: 9px;
+            background: Theme.acc;
+            bt := Text { text: root.n.badge; color: Theme.acc-text; font-size: 10.5px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+        }
+    }
+    if root.slim && root.n.badge != "": Rectangle { x: parent.width - 12px; y: 6px; width: 7px; height: 7px; border-radius: 3.5px; background: Theme.acc; }
+}
+
+export component Main inherits Window {
+    title: "MURAYON Media";
+    icon: @image-url("../assets/brand/icon_256.png");
+    preferred-width: 1360px;
+    preferred-height: 860px;
+    min-width: 1000px;
+    min-height: 640px;
+    background: Theme.glass ? Theme.canvas.with-alpha(0.72) : Theme.canvas;
+    default-font-family: Theme.font;
+    default-font-size: Theme.fs1;
+
+    property <bool> slim: App.collapsed;
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.modifiers.control {
+                if e.text == "o" || e.text == "O" { App.key("open"); return accept; }
+                if e.text == "v" || e.text == "V" { App.key("paste"); return accept; }
+                if e.text == "b" || e.text == "B" { App.collapsed = !App.collapsed; App.key("sidebar"); return accept; }
+                if e.text == "," { App.nav-to("settings"); return accept; }
+                if e.text == "q" || e.text == "Q" { App.nav-to("queue"); return accept; }
+                if e.text == "h" || e.text == "H" { App.nav-to("history"); return accept; }
+                if e.text == Key.Return { App.key("run"); return accept; }
+                if e.text >= "1" && e.text <= "9" { App.key("nav" + e.text); return accept; }
+            }
+            if e.text == Key.Escape { App.key("escape"); return accept; }
+            return reject;
+        }
+
+        HorizontalLayout {
+            padding: 6px;
+            spacing: 6px;
+            // Sidebar
+            Rectangle {
+                width: root.slim ? 56px : 212px;
+                animate width { duration: Theme.med; easing: ease-in-out; }
+                background: Theme.card;
+                border-radius: Theme.r-card;
+                border-width: 1px;
+                border-color: Theme.hair;
+                clip: true;
+                VerticalLayout {
+                    padding: 8px;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        height: 44px;
+                        padding-left: root.slim ? 9px : 8px;
+                        spacing: 10px;
+                        Mark { size: 22px; y: (parent.height - self.height) / 2; }
+                        if !root.slim: VerticalLayout {
+                            alignment: center;
+                            spacing: 0px;
+                            Text { text: "MURAYON"; color: Theme.t0; font-size: 11.5px; font-weight: 650; letter-spacing: 1.8px; font-family: Theme.font; }
+                            Text { text: "MEDIA"; color: Theme.t2; font-size: 10px; letter-spacing: 2.6px; font-family: Theme.font; }
+                        }
+                    }
+                    Rectangle { height: 6px; }
+                    for n in App.nav: NavBtn { n: n; on: App.page == n.id; slim: root.slim; }
+                    Rectangle { vertical-stretch: 1; }
+                    if App.running + App.waiting > 0: Rectangle {
+                        height: root.slim ? 40px : 54px;
+                        border-radius: 8px;
+                        background: qa.has-hover ? Theme.hover : transparent;
+                        qa := TouchArea { mouse-cursor: pointer; clicked => { App.nav-to("queue"); } }
+                        VerticalLayout {
+                            padding: 8px;
+                            spacing: 6px;
+                            alignment: center;
+                            if !root.slim: HorizontalLayout {
+                                Text { text: App.running > 0 ? App.running + " running" : "Waiting"; color: Theme.t0; font-size: 12px; horizontal-stretch: 1; }
+                                Num { text: Math.round(App.total-pct) + "%"; }
+                            }
+                            Meter { pct: App.total-pct; busy: App.running > 0 && App.total-pct < 0.5; }
+                        }
+                    }
+                    HorizontalLayout {
+                        height: 34px;
+                        alignment: root.slim ? center : start;
+                        spacing: 2px;
+                        IconBtn { icon: root.slim ? Ic.right : Ic.left; tip: root.slim ? "Expand sidebar" : "Collapse sidebar"; clicked => { App.collapsed = !App.collapsed; App.key("sidebar"); } }
+                        if !root.slim: IconBtn { icon: Theme.dark ? Ic.sun : Ic.moon; tip: "Switch theme"; clicked => { App.key("theme"); } }
+                        if !root.slim: Rectangle { horizontal-stretch: 1; }
+                        if !root.slim: Text { text: App.version; color: Theme.t2; font-size: 10.5px; vertical-alignment: center; font-family: Theme.mono; }
+                    }
+                }
+            }
+            // Content
+            Rectangle {
+                background: Theme.pane;
+                border-radius: Theme.r-card;
+                border-width: 1px;
+                border-color: Theme.hair;
+                clip: true;
+                VerticalLayout {
+                    padding: 18px;
+                    padding-top: 16px;
+                    if App.page == "home": HomeScreen {}
+                    if App.page == "video": VideoScreen {}
+                    if App.page == "audio": AudioScreen {}
+                    if App.page == "download": DownloadScreen {}
+                    if App.page == "images": ImagesScreen {}
+                    if App.page == "docs": DocsScreen {}
+                    if App.page == "compress": CompressScreen {}
+                    if App.page == "editor": EditorScreen {}
+                    if App.page == "metadata": MetaScreen {}
+                    if App.page == "batch": BatchScreen {}
+                    if App.page == "queue": QueueScreen {}
+                    if App.page == "history": HistoryScreen {}
+                    if App.page == "presets": PresetsScreen {}
+                    if App.page == "settings": SettingsScreen {}
+                }
+            }
+        }
+
+        // Toast
+        if App.toast != "": Rectangle {
+            x: parent.width - self.width - 24px;
+            y: parent.height - self.height - 24px;
+            width: min(440px, tl.preferred-width + 8px);
+            height: tl.preferred-height;
+            border-radius: 10px;
+            background: Theme.raise;
+            border-width: 1px;
+            border-color: App.toast-kind == "err" ? Theme.err.with-alpha(0.6) : App.toast-kind == "ok" ? Theme.ok.with-alpha(0.5) : Theme.strong;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #00000066;
+            drop-shadow-offset-y: 8px;
+            tl := HorizontalLayout {
+                padding: 12px;
+                padding-right: 6px;
+                spacing: 10px;
+                Rectangle { width: 3px; border-radius: 1.5px; background: App.toast-kind == "err" ? Theme.err : App.toast-kind == "ok" ? Theme.ok : App.toast-kind == "warn" ? Theme.warn : Theme.acc; }
+                Text { text: App.toast; color: Theme.t0; font-size: Theme.fs1; wrap: word-wrap; vertical-alignment: center; max-width: 380px; font-family: Theme.font; }
+                IconBtn { y: (parent.height - self.height) / 2; icon: Ic.x; tip: "Dismiss"; size: 24px; clicked => { App.dismiss-toast(); } }
+            }
+        }
+
+        // Confirmation dialog
+        if App.confirm-text != "": Rectangle {
+            background: #00000088;
+            TouchArea {}
+            Rectangle {
+                width: 420px;
+                height: cl.preferred-height;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 12px;
+                background: Theme.raise;
+                border-width: 1px;
+                border-color: Theme.strong;
+                drop-shadow-blur: 40px;
+                drop-shadow-color: #00000088;
+                cl := VerticalLayout {
+                    padding: 18px;
+                    spacing: 16px;
+                    Text { text: App.confirm-text; color: Theme.t0; font-size: Theme.fs2; wrap: word-wrap; font-family: Theme.font; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: end;
+                        Btn { text: "Cancel"; clicked => { App.confirm(App.confirm-tag, false); } }
+                        Btn { text: App.confirm-ok; kind: "primary"; clicked => { App.confirm(App.confirm-tag, true); } }
+                    }
+                }
+            }
+        }
+    }
+}
