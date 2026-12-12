@@ -2,7 +2,7 @@
 
 | Component | Role | License | How it's shipped |
 |---|---|---|---|
-| FFmpeg / FFprobe / FFplay | Media processing, inspection, previews | GPL-3.0 (BtbN "gpl" build) | Separate executables in `bin\`, run by argument list, never linked |
+| FFmpeg / FFprobe / FFplay | Media processing, inspection, previews | GPL-3.0 (BtbN "gpl-shared" build) | Separate executables and their DLLs in `bin\`, run by argument list, never linked into the app |
 | yt-dlp | Online media downloads | Unlicense | `bin\yt-dlp.exe`, copied to the user's engine folder on first run so it can update without admin rights |
 | PDFium | PDF rendering and text | BSD-3-Clause, Apache-2.0 | `bin\pdfium.dll`, loaded at runtime |
 | LibreOffice | DOCX/HTML → PDF | MPL-2.0 | Not bundled; used when the user installs it |

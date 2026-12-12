@@ -29,9 +29,9 @@ function Get-Verified($asset, $dest, $expected) {
     Write-Host "verified $($asset.name) $got"
 }
 
-# FFmpeg (BtbN static GPL build)
+# FFmpeg (BtbN GPL build with shared libraries: one copy of the codec DLLs for ffmpeg, ffprobe and ffplay)
 $r = Get-Release "BtbN/FFmpeg-Builds"
-$zip = $r.assets | Where-Object { $_.name -match '^ffmpeg-n[0-9.]+-latest-win64-gpl-[0-9.]+\.zip$' } | Select-Object -First 1
+$zip = $r.assets | Where-Object { $_.name -match '^ffmpeg-n[0-9.]+-latest-win64-gpl-shared-[0-9.]+\.zip$' } | Select-Object -First 1
 if (-not $zip) { throw "No FFmpeg win64 GPL build found" }
 $sums = $r.assets | Where-Object { $_.name -eq "checksums.sha256" } | Select-Object -First 1
 $sumText = (Invoke-WebRequest -Headers $headers -Uri $sums.browser_download_url).Content
@@ -42,7 +42,7 @@ $zp = Join-Path $tmp $zip.name
 Get-Verified $zip $zp $want
 Expand-Archive $zp -DestinationPath $tmp -Force
 $root = Get-ChildItem $tmp -Directory | Where-Object { Test-Path (Join-Path $_.FullName "bin\ffmpeg.exe") } | Select-Object -First 1
-Copy-Item (Join-Path $root.FullName "bin\ffmpeg.exe"), (Join-Path $root.FullName "bin\ffprobe.exe"), (Join-Path $root.FullName "bin\ffplay.exe") $bin
+Copy-Item (Join-Path $root.FullName "bin\*") $bin
 Copy-Item (Join-Path $root.FullName "LICENSE.txt") (Join-Path $lic "FFmpeg-GPL-3.0.txt")
 Set-Content (Join-Path $lic "FFmpeg-SOURCE.txt") "FFmpeg build: $($zip.name)`nSource: https://ffmpeg.org/download.html`nBuild scripts: https://github.com/BtbN/FFmpeg-Builds (release $($r.tag_name))"
 

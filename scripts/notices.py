@@ -15,7 +15,7 @@ out = [
 "",
 "| Engine | License | Source |",
 "|---|---|---|",
-"| FFmpeg, FFprobe, FFplay (BtbN win64 GPL build) | GPL-3.0-or-later | https://ffmpeg.org · build scripts: https://github.com/BtbN/FFmpeg-Builds |",
+"| FFmpeg, FFprobe, FFplay (BtbN win64 GPL shared build) | GPL-3.0-or-later | https://ffmpeg.org · build scripts: https://github.com/BtbN/FFmpeg-Builds |",
 "| yt-dlp | Unlicense (public domain) | https://github.com/yt-dlp/yt-dlp |",
 "| PDFium (pdfium-binaries) | BSD-3-Clause and Apache-2.0 | https://pdfium.googlesource.com/pdfium · https://github.com/bblanchon/pdfium-binaries |",
 "",

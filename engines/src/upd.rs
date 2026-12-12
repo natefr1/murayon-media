@@ -102,7 +102,7 @@ pub fn update_ffmpeg(on: &mut dyn FnMut(&str)) -> Result<String, String> {
     let zip = r
         .assets
         .iter()
-        .find(|a| a.name.starts_with("ffmpeg-n") && a.name.contains("-win64-gpl-") && !a.name.contains("shared") && a.name.ends_with(".zip"))
+        .find(|a| a.name.starts_with("ffmpeg-n") && a.name.contains("-win64-gpl-shared-") && a.name.ends_with(".zip"))
         .ok_or("No suitable FFmpeg build was found in the latest release.")?;
     let sums = r.assets.iter().find(|a| a.name == "checksums.sha256").ok_or("The FFmpeg release has no checksums, so it won't be installed.")?;
     let eng = bins::get().data.join("engines");
