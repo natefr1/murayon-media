@@ -11,22 +11,73 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[cfg(windows)]
 const BELOW_NORMAL: u32 = 0x0000_4000;
 
-/// A command that never opens a console window and never goes through a shell.
-pub fn cmd(bin: &Path) -> Command {
+/// PATH without folders a child process may be refused entry to.
+///
+/// On Windows, folders reached through junctions or symlinks (for example app installers that
+/// link their `bin` folder into place) can fail with "untrusted mount point" (error 448) when a
+/// program such as yt-dlp scans PATH, which aborts it. Those entries, and missing folders, are left out.
+pub fn safe_path() -> Option<&'static std::ffi::OsString> {
+    static P: std::sync::OnceLock<Option<std::ffi::OsString>> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        let path = std::env::var_os("PATH")?;
+        let keep: Vec<std::path::PathBuf> = std::env::split_paths(&path).filter(|d| usable(d)).collect();
+        std::env::join_paths(keep).ok()
+    })
+    .as_ref()
+}
+
+fn usable(d: &Path) -> bool {
+    if d.as_os_str().is_empty() || !d.is_dir() {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const REPARSE: u32 = 0x400;
+        // Any linked folder on the way down makes the entry suspect.
+        let mut cur = Some(d);
+        while let Some(p) = cur {
+            if p.parent().is_none() {
+                break;
+            }
+            match std::fs::symlink_metadata(p) {
+                Ok(m) if m.file_attributes() & REPARSE != 0 => return false,
+                Err(_) => return false,
+                _ => {}
+            }
+            cur = p.parent();
+        }
+    }
+    std::fs::read_dir(d).is_ok()
+}
+
+fn base(bin: &Path, flags: u32) -> Command {
     let mut c = Command::new(bin);
     #[cfg(windows)]
-    c.creation_flags(CREATE_NO_WINDOW);
+    c.creation_flags(flags);
+    #[cfg(not(windows))]
+    let _ = flags;
+    if let Some(p) = safe_path() {
+        c.env("PATH", p);
+    }
     c.stdin(Stdio::null());
     c
 }
 
+/// A command that never opens a console window and never goes through a shell.
+pub fn cmd(bin: &Path) -> Command {
+    #[cfg(windows)]
+    return base(bin, CREATE_NO_WINDOW);
+    #[cfg(not(windows))]
+    base(bin, 0)
+}
+
 /// Same, at below-normal priority so the desktop stays responsive.
 pub fn bg(bin: &Path) -> Command {
-    let mut c = Command::new(bin);
     #[cfg(windows)]
-    c.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL);
-    c.stdin(Stdio::null());
-    c
+    return base(bin, CREATE_NO_WINDOW | BELOW_NORMAL);
+    #[cfg(not(windows))]
+    base(bin, 0)
 }
 
 /// Run to completion and capture stdout (and stderr on failure).

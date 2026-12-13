@@ -20,6 +20,21 @@ fn urls() -> Vec<String> {
     st::ui().global::<Dl>().get_url().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect()
 }
 
+/// Quality choices before (or without) analysis: yt-dlp picks the closest available one.
+pub fn generic_qualities() {
+    let ui_ = st::ui();
+    let g = ui_.global::<Dl>();
+    let mut opts = vec![Opt { label: ss("Best available"), sub: ss("Highest quality the source offers"), size: ss(""), val: ss("0"), on: true }];
+    for (h, l) in [(2160, "2160p · 4K"), (1440, "1440p · 2K"), (1080, "1080p"), (720, "720p"), (480, "480p"), (360, "360p"), (240, "240p"), (144, "144p")] {
+        opts.push(Opt { label: ss(l), sub: ss("or the closest below it"), size: ss(""), val: ss(h.to_string()), on: false });
+    }
+    g.set_qualities(st::model(opts));
+    if g.get_q() < 0 || g.get_q() > 8 {
+        g.set_q(0);
+    }
+    g.set_generic(true);
+}
+
 pub fn dl_analyze() {
     let list = urls();
     let u = st::ui();
@@ -38,6 +53,9 @@ pub fn dl_analyze() {
     g.set_busy(true);
     g.set_has_info(false);
     g.set_has_thumb(false);
+    g.set_url_list(url.contains("list="));
+    with(|s| s.dl_info = None);
+    generic_qualities();
     let seq = with(|s| {
         s.dl_seq += 1;
         s.dl_seq
@@ -54,7 +72,7 @@ pub fn dl_analyze() {
     let g = ui_.global::<Dl>();
             g.set_busy(false);
             match r {
-                Err(e) => g.set_err(ss(e)),
+                Err(e) => g.set_err(ss(format!("{e} You can still pick a quality and format below and press Download."))),
                 Ok(info) => show_info(info),
             }
         });
@@ -129,6 +147,7 @@ fn show_info(info: ytdlp::Info) {
     }
     g.set_qualities(st::model(opts));
     g.set_q(0);
+    g.set_generic(false);
     g.set_has_info(true);
     g.set_links(1);
     with(|s| s.dl_info = Some(info));
@@ -210,7 +229,13 @@ fn dl_go() {
             return;
         }
         let info = with(|s| s.dl_info.clone());
-        let pl = info.as_ref().map(|i| i.is_playlist()).unwrap_or(false) && st::ui().global::<Dl>().get_whole_list();
+        let ui_ = st::ui();
+        let dg = ui_.global::<Dl>();
+        let pl = (info.as_ref().map(|i| i.is_playlist()).unwrap_or(false) || u.contains("list=")) && dg.get_whole_list();
+        if let Err(e) = ytdlp::check_url(u) {
+            st::toast(e, "err");
+            return;
+        }
         let title = info.map(|i| i.title).filter(|t| !t.is_empty()).unwrap_or_else(|| u.clone());
         jobs.push(dl_job(u, &title, dl_req(pl)));
     }
@@ -220,6 +245,9 @@ fn dl_go() {
     g.set_url(ss(""));
     g.set_has_info(false);
     g.set_links(0);
+    g.set_err(ss(""));
+    g.set_url_list(false);
+    generic_qualities();
 }
 
 pub fn dl_engine_version() {
@@ -937,6 +965,7 @@ pub fn setup() {
     let d = u.global::<Dl>();
     d.set_langs(ss(setting("dl_langs", "en")));
     d.on_analyze(dl_analyze);
+    generic_qualities();
     d.on_download(dl_go);
     d.on_paste(|| {
         if let Ok(t) = arboard::Clipboard::new().and_then(|mut c| c.get_text()) {

@@ -16,6 +16,8 @@ export global Dl {
     in property <image> thumb;
     in property <bool> has-thumb;
     in property <bool> playlist;
+    in property <bool> url-list;
+    in property <bool> generic;
     in property <string> count;
     in property <bool> live;
     in property <int> links;
@@ -125,9 +127,10 @@ export component DownloadScreen inherits VerticalLayout {
                     }
                 }
             }
-            if Dl.has-info: Card {
+            Card {
                 title: "WHAT TO SAVE";
                 Seg { model: ["Video", "Audio only"]; index <=> Dl.kind; }
+                if Dl.generic: Dim { text: Dl.has-info ? "" : "Analyze to see the exact qualities this link offers. Otherwise the closest available quality is used."; font-size: 11.5px; }
                 if Dl.kind == 0: VerticalLayout {
                     spacing: 4px;
                     for o[i] in Dl.qualities: Rectangle {
@@ -163,7 +166,7 @@ export component DownloadScreen inherits VerticalLayout {
                     if Dl.afmt < 4: Row { label: "Quality"; Select { model: ["Best available", "128 kbps", "160 kbps", "192 kbps", "256 kbps", "320 kbps"]; index <=> Dl.akbps; } }
                 }
             }
-            if Dl.has-info && root.creator: Card {
+            if root.creator: Card {
                 title: "OPTIONS";
                 Toggle { text: "Subtitles"; sub: "Download available subtitle tracks as SRT"; on <=> Dl.subs; }
                 Toggle { text: "Automatic captions"; sub: "Machine-generated captions where the site offers them"; on <=> Dl.auto-subs; }
@@ -173,7 +176,7 @@ export component DownloadScreen inherits VerticalLayout {
                 Toggle { text: "Embed metadata"; sub: "Title, uploader, date, description"; on <=> Dl.meta; }
                 Toggle { text: "Keep chapters"; on <=> Dl.chapters; }
                 Toggle { text: "Split by chapters"; sub: "One file per chapter"; on <=> Dl.split-chapters; }
-                if Dl.playlist: Toggle { text: "Download the whole playlist"; sub: "Only download playlists you're allowed to save"; on <=> Dl.whole-list; }
+                if Dl.playlist || Dl.url-list: Toggle { text: "Download the whole playlist"; sub: "Only download playlists you're allowed to save"; on <=> Dl.whole-list; }
                 Row { label: "Speed limit"; hint: "e.g. 5M or 500K, empty for no limit"; Field { text <=> Dl.limit; placeholder: "No limit"; } }
                 Row { label: "Then convert"; hint: "Optional, runs after the download"; Select { model: Dl.then-opts; index <=> Dl.then; } }
             }
@@ -209,7 +212,7 @@ export component DownloadScreen inherits VerticalLayout {
             padding-left: 14px;
             spacing: 10px;
             Dest { dir: Dl.dir; key: "download"; horizontal-stretch: 1; }
-            Btn { kind: "primary"; icon: Ic.download; text: "Download"; enabled: Dl.has-info && !Dl.busy; clicked => { Dl.download(); } }
+            Btn { kind: "primary"; icon: Ic.download; text: "Download"; enabled: Dl.url != "" && !Dl.busy; clicked => { Dl.download(); } }
         }
     }
 }

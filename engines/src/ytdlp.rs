@@ -182,7 +182,9 @@ pub fn thumb(url: &str, dir: &Path) -> Option<PathBuf> {
 
 fn friendly(e: &str) -> String {
     let l = e.to_ascii_lowercase();
-    if l.contains("drm") {
+    if l.contains("winerror 448") || l.contains("untrusted mount point") {
+        "Windows blocked yt-dlp from reading a folder on your PATH (an untrusted link). Restart MURAYON Media; if it continues, remove that folder from PATH.".into()
+    } else if l.contains("drm") {
         "This media is DRM-protected and can't be downloaded.".into()
     } else if l.contains("sign in") || l.contains("login") || l.contains("private") || l.contains("members-only") {
         "This media needs an account that has access to it. If it's yours, enable browser cookies for this download in Settings › Downloads.".into()

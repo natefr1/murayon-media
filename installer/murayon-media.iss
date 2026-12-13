@@ -2,7 +2,7 @@
 ; Installs per user by default (no administrator rights needed); "Install for all users" is offered.
 
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.1"
 #endif
 #define AppName "MURAYON Media"
 #define AppExe "murayon-media.exe"
